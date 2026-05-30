@@ -1,0 +1,10 @@
+{
+  "name": "household-finance-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "一个用于家庭消费记录与分析的纯前端网页应用（本地 localStorage 存储）",
+  "scripts": {
+    "start": "npx serve ."
+  }
+}
+

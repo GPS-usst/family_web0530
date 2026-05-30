@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>家庭财务管理助手</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  </head>
+  <body>
+    <!-- 登录 / 注册 -->
+    <div id="auth-screen" class="auth-screen">
+      <div class="auth-card panel">
+        <div class="brand auth-brand">
+          <span class="brand-logo">¥</span>
+          <div>
+            <h1>家庭财务管理助手</h1>
+            <p>首次使用请注册账户</p>
+          </div>
+        </div>
+        <div class="tabs auth-tabs">
+          <button type="button" class="auth-tab active" data-mode="login">登录</button>
+          <button type="button" class="auth-tab" data-mode="register">注册</button>
+        </div>
+        <form id="login-form">
+          <label>账户名<input type="text" id="login-username" required autocomplete="username" /></label>
+          <label>密码<input type="password" id="login-password" required autocomplete="current-password" /></label>
+          <button type="submit" class="btn-primary full-btn">登录</button>
+          <span id="login-message" class="form-message"></span>
+        </form>
+        <form id="register-form" class="hidden">
+          <label>账户名<input type="text" id="reg-username" required /></label>
+          <label>密码<input type="password" id="reg-password" required /></label>
+          <label>确认密码<input type="password" id="reg-password2" required /></label>
+          <button type="submit" class="btn-primary full-btn">注册</button>
+          <span id="register-message" class="form-message"></span>
+        </form>
+      </div>
+    </div>
+
+    <!-- 创建 / 加入家庭 -->
+    <div id="family-setup-screen" class="auth-screen hidden">
+      <div class="auth-card panel">
+        <h2>加入您的家庭</h2>
+        <p class="help-text">注册成功后，请创建新家庭或凭家庭编号申请加入（需户主审核）。</p>
+        <div class="family-setup-grid">
+          <div class="setup-block">
+            <h3>创建新家庭</h3>
+            <label>家庭名称（可选）<input type="text" id="family-name" placeholder="例如：张三一家" /></label>
+            <button type="button" id="btn-create-family" class="btn-primary">创建并成为户主</button>
+          </div>
+          <div class="setup-block">
+            <h3>申请加入家庭</h3>
+            <label>家庭编号<input type="text" id="join-family-code" placeholder="8位编号" maxlength="8" /></label>
+            <button type="button" id="btn-join-family" class="btn-secondary">提交申请</button>
+            <button type="button" id="btn-check-join" class="btn-secondary">我已通过审核，进入</button>
+          </div>
+        </div>
+        <span id="family-setup-message" class="form-message"></span>
+      </div>
+    </div>
+
+    <!-- 主应用 -->
+    <div id="main-app" class="hidden">
+      <div id="app">
+        <header class="app-header">
+          <div class="brand">
+            <span class="brand-logo">¥</span>
+            <div>
+              <h1>家庭财务管理助手</h1>
+              <p>智能录入 · 分层分类 · 多维分析</p>
+            </div>
+          </div>
+          <div id="user-bar" class="user-bar"></div>
+          <div class="summary-cards" id="summary-cards"></div>
+        </header>
+
+        <nav class="main-nav">
+          <button class="nav-btn active" data-section="entry">消费录入</button>
+          <button class="nav-btn" data-section="records">消费记录</button>
+          <button class="nav-btn" data-section="recycle">回收站</button>
+          <button class="nav-btn" data-section="analysis">消费分析</button>
+          <button class="nav-btn" data-section="settings">家庭设置</button>
+        </nav>
+
+        <section class="section" id="section-entry">
+          <div class="panel">
+            <h2>消费录入</h2>
+            <p class="help-text">支持口语化描述，默认人民币；外币将按汇率折算为人民币参与分析。</p>
+            <div class="tabs entry-tabs">
+              <button class="entry-tab active" data-entry="text">文本录入</button>
+              <button class="entry-tab" data-entry="batch">批量导入</button>
+              <button class="entry-tab" data-entry="voice">语音录入</button>
+            </div>
+            <div class="entry-panel" id="entry-text">
+              <textarea id="text-input" rows="6" placeholder="支持一条或多条口语，如：今天早餐花了三十块。中午吃饭花了一百块，晚上吃饭花了两百块。"></textarea>
+              <div class="form-actions">
+                <button id="text-parse" class="btn-primary">智能解析</button>
+                <span id="text-message" class="form-message"></span>
+              </div>
+            </div>
+            <div class="entry-panel hidden" id="entry-batch">
+              <p class="help-text">
+                支持 <strong>TXT / CSV / TSV / JSON</strong> 及 <strong>JPG / PNG / WebP / GIF / BMP</strong>，可多选；选定后自动解析。单文件不超过 10MB，最多 50 个。
+              </p>
+              <div class="batch-dropzone" id="batch-dropzone">
+                <input
+                  type="file"
+                  id="batch-files"
+                  class="batch-files-input"
+                  multiple
+                  accept=".txt,.csv,.tsv,.json,.log,.md,.jpg,.jpeg,.png,.gif,.webp,.bmp,image/*,text/*"
+                />
+                <div class="batch-dropzone-inner">
+                  <span class="batch-dropzone-icon">📁</span>
+                  <p>点击选择文件，或将文件拖拽到此处</p>
+                  <label class="btn-primary file-btn" for="batch-files">选择文件（可多选）</label>
+                </div>
+              </div>
+              <div id="batch-progress" class="batch-progress"></div>
+              <details class="batch-paste-details">
+                <summary>或粘贴文本 / 表格内容</summary>
+                <textarea id="batch-paste" rows="5" placeholder="日期,金额,购买物品,付款方式,分类,一级分类&#10;每行一条，或粘贴 CSV 内容"></textarea>
+                <button type="button" id="batch-paste-parse" class="btn-secondary">解析粘贴内容</button>
+              </details>
+              <span id="batch-message" class="form-message"></span>
+            </div>
+            <div class="entry-panel hidden" id="entry-voice">
+              <div class="voice-row">
+                <button type="button" id="voice-start" class="btn-secondary">开始录音</button>
+                <button type="button" id="voice-stop" class="btn-secondary" disabled>停止</button>
+                <span id="voice-status" class="voice-status">等待录音</span>
+              </div>
+              <textarea id="voice-input" rows="4" placeholder="可说多条，如：今天早餐三十块，午饭一百块，晚饭两百块"></textarea>
+              <div class="form-actions">
+                <button id="voice-parse" class="btn-primary">智能解析</button>
+                <span id="voice-message" class="form-message"></span>
+              </div>
+            </div>
+            <div id="preview-panel" class="preview-panel hidden">
+              <h3>解析预览（可编辑后保存）</h3>
+              <div class="table-scroll">
+                <table class="preview-table">
+                  <thead>
+                    <tr><th>日期</th><th>金额</th><th>购买物品</th><th>付款方式</th><th>子分类</th><th>大类</th></tr>
+                  </thead>
+                  <tbody id="preview-tbody"></tbody>
+                </table>
+              </div>
+              <div class="form-actions">
+                <button id="preview-save" class="btn-primary">确认保存</button>
+                <button id="preview-cancel" class="btn-secondary">取消</button>
+                <span id="save-message" class="form-message"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section hidden" id="section-records">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>消费记录</h2>
+              <input type="search" id="records-search" placeholder="搜索…" />
+            </div>
+            <div class="table-scroll records-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>消费日期</th>
+                    <th>购买物品</th>
+                    <th>金额</th>
+                    <th>付款方式</th>
+                    <th>大类</th>
+                    <th>子分类</th>
+                    <th>录入者</th>
+                    <th>录入时间</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="records-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="section hidden" id="section-recycle">
+          <div class="panel">
+            <h2>回收站</h2>
+            <p class="help-text">删除后保留 3 个月可恢复；超 10 万条按先进先出清理。家庭成员仅可操作自己的记录。</p>
+            <div class="table-scroll records-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>删除时间</th>
+                    <th>消费日期</th>
+                    <th>物品</th>
+                    <th>金额</th>
+                    <th>录入者</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="recycle-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="section hidden" id="section-analysis">
+          <div class="panel">
+            <h2>消费分析</h2>
+            <div class="filters analysis-filters">
+              <label>起始<input type="date" id="filter-start" value="2026-03-01" /></label>
+              <label>截止<input type="date" id="filter-end" value="2026-05-30" /></label>
+              <label class="excel-filter-field">
+                大类
+                <div class="excel-filter" id="excel-filter-parent">
+                  <button type="button" class="excel-filter-trigger" id="filter-parent-trigger" aria-haspopup="listbox">
+                    <span class="excel-filter-icon" aria-hidden="true">▾</span>
+                    <span class="excel-filter-text" id="filter-parent-summary">全部</span>
+                  </button>
+                  <div class="excel-filter-panel hidden" id="filter-parent-panel">
+                    <input type="search" class="excel-filter-search" id="filter-parent-search" placeholder="搜索大类…" />
+                    <div class="excel-filter-toolbar">
+                      <button type="button" class="excel-filter-link" data-filter-all="parent">全选</button>
+                      <span class="excel-filter-sep">|</span>
+                      <button type="button" class="excel-filter-link" data-filter-clear="parent">清空</button>
+                    </div>
+                    <div id="filter-parent-list" class="excel-filter-list"></div>
+                    <div class="excel-filter-footer">
+                      <button type="button" class="btn-primary btn-sm" data-filter-ok="parent">确定</button>
+                    </div>
+                  </div>
+                </div>
+              </label>
+              <label class="excel-filter-field">
+                子分类
+                <div class="excel-filter" id="excel-filter-category">
+                  <button type="button" class="excel-filter-trigger" id="filter-category-trigger" aria-haspopup="listbox">
+                    <span class="excel-filter-icon" aria-hidden="true">▾</span>
+                    <span class="excel-filter-text" id="filter-category-summary">全部</span>
+                  </button>
+                  <div class="excel-filter-panel hidden" id="filter-category-panel">
+                    <input type="search" class="excel-filter-search" id="filter-category-search" placeholder="搜索子分类…" />
+                    <div class="excel-filter-toolbar">
+                      <button type="button" class="excel-filter-link" data-filter-all="category">全选</button>
+                      <span class="excel-filter-sep">|</span>
+                      <button type="button" class="excel-filter-link" data-filter-clear="category">清空</button>
+                    </div>
+                    <div id="filter-category-list" class="excel-filter-list"></div>
+                    <div class="excel-filter-footer">
+                      <button type="button" class="btn-primary btn-sm" data-filter-ok="category">确定</button>
+                    </div>
+                  </div>
+                </div>
+              </label>
+              <label>时间维度<select id="time-dimension"><option value="day">按日</option><option value="week">按周</option><option value="month" selected>按月</option></select></label>
+              <button id="filter-apply" class="btn-secondary">应用筛选</button>
+              <button id="import-sample" class="btn-primary">导入测试数据</button>
+              <span id="import-message" class="form-message"></span>
+            </div>
+            <div class="analysis-stats" id="analysis-stats"></div>
+            <div class="analysis-layout">
+              <div class="chart-container chart-card">
+                <div class="chart-header"><h3>大类占比</h3><span class="chart-hint">支出结构</span></div>
+                <div class="chart-body doughnut-wrap"><canvas id="parent-chart"></canvas></div>
+              </div>
+              <div class="chart-container chart-card">
+                <div class="chart-header"><h3>子分类占比</h3><span class="chart-hint">明细分布</span></div>
+                <div class="chart-body doughnut-wrap"><canvas id="category-chart"></canvas></div>
+              </div>
+              <div class="chart-container chart-card chart-wide">
+                <div class="chart-header"><h3>时间趋势</h3><span class="chart-hint" id="time-chart-hint">按月支出走势</span></div>
+                <div class="chart-body line-wrap"><canvas id="time-chart"></canvas></div>
+              </div>
+            </div>
+            <div class="table-container analysis-table">
+              <div class="chart-header"><h3>分类汇总</h3><span class="chart-hint">按金额排序</span></div>
+              <table>
+                <thead><tr><th>大类</th><th>子分类</th><th>笔数</th><th>金额</th><th>占比</th></tr></thead>
+                <tbody id="analysis-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="section hidden" id="section-settings">
+          <div class="panel">
+            <h2>家庭设置</h2>
+            <div class="settings-block">
+              <h3>家庭信息</h3>
+              <div id="family-info" class="family-info"></div>
+            </div>
+            <div class="settings-block" id="join-requests-block">
+              <h3>待审核加入申请（户主）</h3>
+              <div id="join-requests-list"></div>
+            </div>
+            <div class="settings-block">
+              <h3>家庭成员与角色</h3>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>账户名</th><th>角色</th><th>加入时间</th><th>操作</th></tr></thead>
+                  <tbody id="members-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="settings-block">
+              <h3>消费分类管理</h3>
+              <p class="help-text" id="category-perm-hint"></p>
+              <div id="category-tree" class="category-tree"></div>
+              <div class="category-add-form" id="category-add-form">
+                <div>
+                  <label>新增大类<input type="text" id="new-parent" placeholder="例如：医疗健康" /></label>
+                  <button id="add-parent-btn" class="btn-secondary">添加大类</button>
+                </div>
+                <div>
+                  <label>子分类<select id="new-child-parent"></select><input type="text" id="new-child" placeholder="子分类名称" /></label>
+                  <button id="add-child-btn" class="btn-secondary">添加子分类</button>
+                </div>
+                <button id="reset-categories" class="btn-danger">恢复默认分类</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="app-footer">
+          <span>数据保存在本地浏览器。测试阶段密码无复杂度限制，请勿用于生产环境。</span>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 编辑记录弹窗 -->
+    <div id="edit-modal" class="modal hidden">
+      <div class="modal-content panel">
+        <h3>编辑消费记录</h3>
+        <p class="help-text">录入者与录入时间不可修改</p>
+        <form id="edit-form" class="form-grid edit-form">
+          <label class="readonly-field">录入者<span id="edit-created-by"></span></label>
+          <label class="readonly-field">录入时间<span id="edit-created-at"></span></label>
+          <label>消费日期<input type="date" id="edit-date" required /></label>
+          <label>金额<input type="number" step="0.01" id="edit-amount" required /></label>
+          <label>购买物品<input type="text" id="edit-item" /></label>
+          <label>付款方式<select id="edit-payment"></select></label>
+          <label>子分类<select id="edit-category"></select></label>
+          <label class="full-width">备注<textarea id="edit-note" rows="2"></textarea></label>
+        </form>
+        <div class="form-actions">
+          <button type="button" id="edit-save" class="btn-primary">保存</button>
+          <button type="button" id="edit-cancel" class="btn-secondary">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="./js/auth.js"></script>
+    <script src="./js/family.js"></script>
+    <script src="./js/permissions.js"></script>
+    <script src="./js/recycle.js"></script>
+    <script src="./js/currency.js"></script>
+    <script src="./js/categories.js"></script>
+    <script src="./js/parser.js"></script>
+    <script src="./js/ocr.js"></script>
+    <script src="./js/batch-import.js"></script>
+    <script src="./js/ui-auth.js"></script>
+    <script src="./js/app.js"></script>
+  </body>
+</html>
