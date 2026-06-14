@@ -1,0 +1,423 @@
+.analysis-filters .filter-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.filter-label {
+  font-size: 24rpx;
+  color: #888;
+}
+
+.excel-trigger {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 16rpx 24rpx;
+  border-radius: 12rpx;
+  border: 1rpx solid #ddd;
+  background: #fafafa;
+}
+
+.excel-trigger.has-filter {
+  border-color: #07c160;
+  background: #f0faf4;
+}
+
+.excel-icon {
+  font-size: 20rpx;
+  color: #999;
+  flex-shrink: 0;
+}
+
+.excel-text {
+  flex: 1;
+  font-size: 26rpx;
+  color: #333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analyzing-hint {
+  text-align: center;
+  font-size: 24rpx;
+  color: #07c160;
+  margin-bottom: 16rpx;
+}
+
+.analysis-loading-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 9999;
+  background: rgba(255, 255, 255, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.analysis-loading-box {
+  min-width: 420rpx;
+  max-width: 560rpx;
+  padding: 48rpx 40rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  box-shadow: 0 8rpx 40rpx rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.analysis-loading-spinner {
+  width: 64rpx;
+  height: 64rpx;
+  border: 6rpx solid #e8e8e8;
+  border-top-color: #07c160;
+  border-radius: 50%;
+  animation: analysis-spin 0.8s linear infinite;
+}
+
+@keyframes analysis-spin {
+  to { transform: rotate(360deg); }
+}
+
+.analysis-loading-text {
+  font-size: 28rpx;
+  color: #333;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.analysis-loading-bar {
+  width: 100%;
+  height: 8rpx;
+  background: #eee;
+  border-radius: 4rpx;
+  overflow: hidden;
+}
+
+.analysis-loading-fill {
+  height: 100%;
+  background: #07c160;
+  border-radius: 4rpx;
+  transition: width 0.15s ease;
+}
+
+.detail-action {
+  margin-bottom: 24rpx;
+  text-align: center;
+}
+
+.detail-btn {
+  margin-bottom: 12rpx;
+}
+
+.detail-hint {
+  display: block;
+  font-size: 22rpx;
+  color: #aaa;
+}
+
+.dimension-chip {
+  font-size: 24rpx;
+  color: #576b95;
+  padding: 8rpx 20rpx;
+  background: #f0f0f0;
+  border-radius: 24rpx;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+}
+
+.stat-item {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  text-align: center;
+}
+
+.stat-label {
+  display: block;
+  font-size: 22rpx;
+  color: #888;
+}
+
+.stat-value {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #07c160;
+  margin-top: 8rpx;
+}
+
+.analysis-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.chart-card .card-title.inline {
+  margin-bottom: 0;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 16rpx;
+}
+
+.chart-hint {
+  font-size: 22rpx;
+  color: #aaa;
+}
+
+.bar-item {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16rpx;
+  gap: 12rpx;
+}
+
+.bar-label {
+  width: 120rpx;
+  font-size: 24rpx;
+  color: #666;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-track {
+  flex: 1;
+  height: 16rpx;
+  background: #f0f0f0;
+  border-radius: 8rpx;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 8rpx;
+  min-width: 4rpx;
+}
+
+.bar-amount {
+  width: 100rpx;
+  text-align: right;
+  font-size: 22rpx;
+  color: #888;
+}
+
+.table-head, .table-row {
+  display: flex;
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid #f0f0f0;
+  font-size: 24rpx;
+}
+
+.table-head {
+  color: #888;
+  font-weight: 600;
+}
+
+.col-name { flex: 2; }
+.col-num { flex: 1; text-align: right; }
+
+.empty.small {
+  padding: 32rpx 0;
+  font-size: 24rpx;
+  text-align: center;
+  color: #999;
+}
+
+.filter-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 10000;
+  display: flex;
+  align-items: flex-end;
+}
+
+.excel-panel {
+  width: 100%;
+  max-height: min(70vh, calc(100vh - 200rpx - env(safe-area-inset-top)));
+  background: #fff;
+  border-radius: 24rpx 24rpx 0 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.excel-panel-title {
+  padding: 28rpx 32rpx 16rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  text-align: center;
+}
+
+.excel-search {
+  margin: 0 24rpx 12rpx;
+  padding: 16rpx 24rpx;
+  background: #f5f5f5;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+}
+
+.excel-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 12rpx 32rpx;
+  background: #fafafa;
+  border-bottom: 1rpx solid #eee;
+  font-size: 26rpx;
+}
+
+.excel-link {
+  color: #576b95;
+}
+
+.excel-sep {
+  color: #ccc;
+}
+
+.excel-list {
+  flex: 1;
+  min-height: 0;
+  max-height: 480rpx;
+  padding: 8rpx 0;
+}
+
+.excel-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 32rpx;
+}
+
+.excel-item.is-hidden {
+  display: none;
+}
+
+.excel-item-text {
+  flex: 1;
+  font-size: 28rpx;
+  margin-right: 16rpx;
+}
+
+.excel-group-title {
+  padding: 12rpx 32rpx 8rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #888;
+  background: #fafafa;
+}
+
+.excel-footer {
+  flex-shrink: 0;
+  padding: 20rpx 32rpx;
+  border-top: 1rpx solid #eee;
+  background: #fff;
+}
+
+.excel-footer-actions {
+  display: flex;
+  gap: 24rpx;
+}
+
+.excel-footer-actions button {
+  flex: 1;
+  margin: 0;
+}
+
+.excel-footer-actions button::after {
+  border: none;
+}
+
+.excel-scope-hint {
+  display: block;
+  padding: 0 32rpx 12rpx;
+  font-size: 22rpx;
+  color: #888;
+  line-height: 1.4;
+}
+
+.excel-empty {
+  padding: 32rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: #999;
+}
+
+.btn-sm {
+  font-size: 28rpx;
+  padding: 16rpx 48rpx;
+}
+
+.time-bar-list {
+  margin-top: 8rpx;
+}
+
+.time-bar-label {
+  width: 140rpx;
+}
+
+.time-bar-amount {
+  width: 120rpx;
+  text-align: right;
+  font-size: 22rpx;
+  flex-shrink: 0;
+}
+
+.time-chart-hint {
+  display: block;
+  margin-bottom: 8rpx;
+}
+
+.spline-wrap {
+  width: 100%;
+  height: 360rpx;
+  margin-top: 8rpx;
+}
+
+.time-spline-canvas {
+  width: 100%;
+  height: 360rpx;
+  display: block;
+}
+
+.table-head-wide,
+.table-row-wide {
+  display: grid;
+  grid-template-columns: 1.2fr 1.2fr 0.7fr 1fr 0.7fr;
+  gap: 8rpx;
+  align-items: center;
+}
+
+@media (orientation: landscape) {
+  .spline-wrap,
+  .time-spline-canvas {
+    height: 280rpx;
+  }
+}

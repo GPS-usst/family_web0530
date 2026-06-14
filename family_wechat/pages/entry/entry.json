@@ -1,0 +1,6 @@
+{
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "user-header": "/components/user-header/user-header"
+  }
+}

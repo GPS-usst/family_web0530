@@ -1,0 +1,7 @@
+{
+  "navigationStyle": "custom",
+  "pageOrientation": "auto",
+  "usingComponents": {
+    "user-header": "/components/user-header/user-header"
+  }
+}

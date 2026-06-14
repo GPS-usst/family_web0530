@@ -1,0 +1,28 @@
+<view class="user-header" style="padding-top: {{statusBarHeight}}px; height: {{headerHeight}}px;">
+  <view class="nav-row" style="padding-right: {{capsuleRightGap}}px;">
+    <text class="nav-title">{{title}}</text>
+  </view>
+  <view class="user-row" style="padding-right: {{capsuleRightGap}}px;">
+    <view class="user-trigger" bindtap="toggleMenu">
+      <text class="user-name">{{username}}</text>
+      <view class="avatar">{{avatarText}}</view>
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{menuOpen}}" class="menu-mask" bindtap="closeMenu"></view>
+<view wx:if="{{menuOpen}}" class="user-menu" style="top: {{menuTop}}px;">
+  <view class="menu-info" catchtap="noop">
+    <view class="menu-avatar">{{avatarText}}</view>
+    <view class="menu-info-text">
+      <text class="menu-username">{{username}}</text>
+      <text class="menu-meta">角色：{{roleLabel || '—'}}</text>
+      <text class="menu-meta">家庭：{{familyName}}</text>
+    </view>
+  </view>
+  <view class="menu-divider"></view>
+  <view class="menu-item" bindtap="goRecycle">🗑️ 回收站</view>
+  <view class="menu-item" bindtap="goSettings">⚙️ 家庭设置</view>
+  <view class="menu-divider"></view>
+  <view class="menu-item danger" bindtap="logout">退出登录</view>
+</view>

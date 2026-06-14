@@ -1,0 +1,82 @@
+<view class="preview-page">
+  <view class="preview-top">
+    <view class="card preview-head">
+      <view class="card-title">解析预览（{{items.length}} 条）</view>
+      <text class="help-text">{{recordType === 'income' ? '确认无误后保存；黄底行为疑似重复，请删除或返回修改后再保存' : '表格可左右滑动；黄底行为疑似重复（同日期、金额、商户/说明），请删除或返回修改后再保存'}}</text>
+      <view class="duplicate-banner" wx:if="{{duplicateCount > 0}}">
+        <text class="duplicate-banner-text">⚠ 发现 {{duplicateCount}} 条疑似重复录入，已黄底高亮，请核对后删除多余项</text>
+      </view>
+    </view>
+    <view class="preview-actions">
+      <button class="btn-primary preview-btn" bindtap="saveAll" disabled="{{items.length === 0}}">确认保存</button>
+      <button class="btn-secondary preview-btn" bindtap="cancelPreview">取消</button>
+    </view>
+  </view>
+
+  <scroll-view scroll-y class="preview-scroll" enhanced show-scrollbar="{{false}}">
+    <scroll-view scroll-x enhanced show-scrollbar="{{true}}" class="table-h-scroll" enable-flex="{{true}}">
+      <!-- 消费预览 -->
+      <view wx:if="{{recordType === 'expense'}}" class="data-table preview-table">
+        <view class="data-table-head">
+          <view class="col col-idx">#</view>
+          <view class="col col-date">日期</view>
+          <view class="col col-merchant">商家</view>
+          <view class="col col-amount">金额</view>
+          <view class="col col-item">物品/服务</view>
+          <view class="col col-pay">付款</view>
+          <view class="col col-cat">分类</view>
+          <view class="col col-action">操作</view>
+        </view>
+        <view
+          class="data-table-row {{item.isDuplicate ? 'duplicate-row' : ''}}"
+          wx:for="{{items}}"
+          wx:key="idx"
+        >
+          <view class="col col-idx">
+            <text>{{item.idx + 1}}</text>
+            <text class="duplicate-tag" wx:if="{{item.isDuplicate}}">重复</text>
+          </view>
+          <view class="col col-date">{{item.date}}</view>
+          <view class="col col-merchant">{{item.merchantShort}}</view>
+          <view class="col col-amount">{{item.amountDisplay}}</view>
+          <view class="col col-item">{{item.itemShort}}</view>
+          <view class="col col-pay">{{item.paymentMethod || '未知'}}</view>
+          <view class="col col-cat">{{item.categoryLabel}}</view>
+          <view class="col col-action">
+            <text class="action-link danger" data-idx="{{item.idx}}" bindtap="deleteItem">删除</text>
+          </view>
+        </view>
+      </view>
+      <!-- 收入预览 -->
+      <view wx:else class="data-table preview-table income-table">
+        <view class="data-table-head">
+          <view class="col col-idx">#</view>
+          <view class="col col-date">日期</view>
+          <view class="col col-amount">金额</view>
+          <view class="col col-item">说明/来源</view>
+          <view class="col col-pay">收款方式</view>
+          <view class="col col-cat">收入分类</view>
+          <view class="col col-action">操作</view>
+        </view>
+        <view
+          class="data-table-row {{item.isDuplicate ? 'duplicate-row' : ''}}"
+          wx:for="{{items}}"
+          wx:key="idx"
+        >
+          <view class="col col-idx">
+            <text>{{item.idx + 1}}</text>
+            <text class="duplicate-tag" wx:if="{{item.isDuplicate}}">重复</text>
+          </view>
+          <view class="col col-date">{{item.date}}</view>
+          <view class="col col-amount income-amount">{{item.amountDisplay}}</view>
+          <view class="col col-item">{{item.itemShort}}</view>
+          <view class="col col-pay">{{item.receiveMethod || '未知'}}</view>
+          <view class="col col-cat">{{item.categoryLabel}}</view>
+          <view class="col col-action">
+            <text class="action-link danger" data-idx="{{item.idx}}" bindtap="deleteItem">删除</text>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+  </scroll-view>
+</view>

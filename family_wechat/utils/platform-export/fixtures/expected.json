@@ -1,0 +1,66 @@
+{
+  "wechat_personal.csv": {
+    "platform": "wechat",
+    "records": [
+      { "date": "2024-01-05", "amount": 32, "item": "拿铁咖啡", "payment": "微信支付" },
+      { "date": "2024-01-08", "amount": 28.5, "item": "黄焖鸡米饭", "payment": "信用卡" },
+      { "date": "2024-01-10", "amount": 200, "item": "转账备注", "payment": "微信支付" },
+      { "date": "2024-01-12", "amount": 89, "item": "无线鼠标", "payment": "银行卡" },
+      { "date": "2024-01-15", "amount": 35.8, "item": "打车", "payment": "微信支付" },
+      { "date": "2024-01-20", "amount": 8.88, "item": "微信红包", "payment": "微信支付" },
+      { "date": "2024-01-22", "amount": 42, "item": "行程费用", "payment": "信用卡" },
+      { "date": "2024-01-25", "amount": 19.9, "item": "手机壳", "payment": "微信支付" },
+      { "date": "2024-01-28", "amount": 50, "item": "挂号费", "payment": "微信支付" }
+    ]
+  },
+  "alipay_personal.csv": {
+    "platform": "alipay",
+    "records": [
+      { "date": "2024-01-03", "amount": 45, "item": "全家桶套餐", "payment": "支付宝" },
+      { "date": "2024-01-06", "amount": 28, "item": "打车费用", "payment": "支付宝" },
+      { "date": "2024-01-09", "amount": 68.5, "item": "洗衣液2瓶", "payment": "支付宝" },
+      { "date": "2024-01-11", "amount": 100, "item": "话费充值100元", "payment": "银行卡" },
+      { "date": "2024-01-14", "amount": 500, "item": "转账", "payment": "支付宝" },
+      { "date": "2024-01-16", "amount": 35.6, "item": "外卖订单", "payment": "支付宝" },
+      { "date": "2024-01-19", "amount": 120, "item": "门诊缴费", "payment": "支付宝" },
+      { "date": "2024-01-21", "amount": 80, "item": "电影票2张", "payment": "信用卡" },
+      { "date": "2024-01-27", "amount": 199, "item": "蓝牙耳机", "payment": "支付宝" }
+    ]
+  },
+  "taobao_orders.csv": {
+    "platform": "taobao",
+    "records": [
+      { "date": "2024-01-05", "amount": 89, "item": "纯棉T恤", "payment": "支付宝" },
+      { "date": "2024-01-10", "amount": 549, "item": "无线蓝牙耳机", "payment": "支付宝" },
+      { "date": "2024-01-18", "amount": 39.9, "item": "厨房收纳盒套装", "payment": "支付宝" },
+      { "date": "2024-01-23", "amount": 98, "item": "儿童绘本10册", "payment": "支付宝" }
+    ]
+  },
+  "jd_orders.csv": {
+    "platform": "jd",
+    "records": [
+      { "date": "2024-01-04", "amount": 79, "item": "罗技M330无线鼠标", "payment": "微信支付" },
+      { "date": "2024-01-08", "amount": 49.9, "item": "维达抽纸24包", "payment": "微信支付" },
+      { "date": "2024-01-17", "amount": 259, "item": "美的电饭煲4L", "payment": "微信支付" },
+      { "date": "2024-01-25", "amount": 29.9, "item": "晨光文具套装", "payment": "微信支付" }
+    ]
+  },
+  "meituan_orders.csv": {
+    "platform": "meituan",
+    "records": [
+      { "date": "2024-01-05", "amount": 28.5, "item": "黄焖鸡+米饭+饮料", "payment": "微信支付" },
+      { "date": "2024-01-10", "amount": 268, "item": "双人套餐", "payment": "微信支付" },
+      { "date": "2024-01-14", "amount": 19.9, "item": "生椰拿铁", "payment": "支付宝" },
+      { "date": "2024-01-23", "amount": 79, "item": "全家桶", "payment": "微信支付" }
+    ]
+  },
+  "amap_rides.csv": {
+    "platform": "amap",
+    "records": [
+      { "date": "2024-01-06", "amount": 28.5, "item": "家 → 公司", "payment": "支付宝" },
+      { "date": "2024-01-11", "amount": 18, "item": "公司 → 万达广场", "payment": "微信支付" },
+      { "date": "2024-01-16", "amount": 65, "item": "酒吧 → 家", "payment": "支付宝" },
+      { "date": "2024-01-26", "amount": 22.8, "item": "医院 → 家", "payment": "微信支付" }
+    ]
+  }
+}

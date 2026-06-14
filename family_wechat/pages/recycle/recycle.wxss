@@ -1,0 +1,10 @@
+@import "../records/records.wxss";
+
+.record-card.selected {
+  background: #e8f5e9;
+  border-color: #07c160;
+}
+
+.batch-check {
+  margin-bottom: 8rpx;
+}

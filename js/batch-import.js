@@ -106,6 +106,17 @@ function parseTextFileContent(text, fileName, entryDate) {
     if (jsonRows.length > 0) return { records: jsonRows };
   }
 
+  if (typeof parsePlatformExportContent === "function") {
+    try {
+      const platformRows = parsePlatformExportContent(trimmed, fileName, entryDate);
+      if (platformRows.length > 0) {
+        return { records: platformRows, platformDetected: true };
+      }
+    } catch (err) {
+      console.warn("平台账单解析异常:", fileName, err);
+    }
+  }
+
   let tableRows = [];
   try {
     tableRows = parseTableText(trimmed, entryDate);

@@ -1,0 +1,29 @@
+<view class="setup-page">
+  <view class="setup-status" style="height: {{statusBarHeight}}px;"></view>
+  <view class="setup-nav">加入您的家庭</view>
+
+  <scroll-view scroll-y class="setup-scroll" enhanced show-scrollbar="{{false}}">
+    <view class="setup-inner">
+      <view class="card">
+        <text class="help-text">注册成功后，请创建新家庭或凭家庭编号申请加入（需户主审核）。</text>
+      </view>
+
+      <view class="card">
+        <view class="card-title">创建新家庭</view>
+        <text class="form-label">家庭名称（可选）</text>
+        <input class="form-input" placeholder="例如：张三一家" value="{{familyName}}" bindinput="onFamilyNameInput" />
+        <button class="btn-primary btn-block" bindtap="createFamily">创建并成为户主</button>
+      </view>
+
+      <view class="card">
+        <view class="card-title">申请加入家庭</view>
+        <text class="form-label">家庭编号</text>
+        <input class="form-input" placeholder="8位编号" maxlength="8" value="{{joinCode}}" bindinput="onJoinCodeInput" />
+        <button class="btn-secondary btn-block" bindtap="joinFamily">提交申请</button>
+        <button class="btn-secondary btn-block" bindtap="checkJoin">我已通过审核，进入</button>
+      </view>
+
+      <text class="{{msgType === 'error' ? 'msg-error' : 'msg-success'}} setup-msg" wx:if="{{message}}">{{message}}</text>
+    </view>
+  </scroll-view>
+</view>

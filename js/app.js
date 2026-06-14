@@ -8,6 +8,7 @@ function recordsStorageKey() {
  * note, source, images[], createdBy, createdByName, createdAt (录入时间, 不可改)
  */
 let records = [];
+let recordsRenderLimit = 200;
 let editingRecordId = null;
 let mainAppInited = false;
 /** 分析筛选：空数组表示未筛选（全部） */
@@ -18,6 +19,9 @@ let parentChart = null;
 let timeChart = null;
 let pendingRecords = [];
 let recognition = null;
+let analysisApplyToken = 0;
+let recycleBatchMode = false;
+let recycleSelected = new Set();
 
 function loadRecords() {
   const key = recordsStorageKey();
@@ -82,6 +86,7 @@ function buildRecord(parsed, source, extras = {}) {
     currency: money.currency,
     exchangeRate: money.exchangeRate,
     item: parsed.item || "",
+    merchant: parsed.merchant || "",
     date: parsed.date || entryDate,
     paymentMethod: parsed.paymentMethod || "未知",
     category: parsed.category || "购物",
@@ -135,19 +140,45 @@ function setupEntryTabs() {
 }
 
 /* ---------- Preview & Save ---------- */
+function bindPreviewTableEvents() {
+  const tbody = document.getElementById("preview-tbody");
+  if (!tbody || tbody.dataset.bound) return;
+  tbody.dataset.bound = "1";
+  tbody.addEventListener("change", (e) => {
+    const el = e.target;
+    if (!el.dataset.idx) return;
+    const idx = +el.dataset.idx;
+    const field = el.dataset.field;
+    if (!pendingRecords[idx]) return;
+    pendingRecords[idx][field] = field === "amount" ? parseFloat(el.value) : el.value;
+    if (field === "category") {
+      pendingRecords[idx].parentCategory =
+        getParentCategory(el.value) || pendingRecords[idx].parentCategory;
+      const row = el.closest("tr");
+      const parentCell = row?.cells?.[5];
+      if (parentCell) parentCell.textContent = pendingRecords[idx].parentCategory || "-";
+    }
+  });
+}
+
 function renderPreview(items) {
   pendingRecords = items;
   const panel = document.getElementById("preview-panel");
   const tbody = document.getElementById("preview-tbody");
+  const countEl = document.getElementById("preview-count");
   panel.classList.remove("hidden");
+  if (countEl) countEl.textContent = String(items.length);
 
+  const cats = getAllSubCategories();
   tbody.innerHTML = items
     .map(
       (r, i) => `
     <tr>
+      <td>${i + 1}</td>
       <td><input type="date" value="${r.date}" data-field="date" data-idx="${i}" /></td>
+      <td class="item-cell" title="${escapeHtml(r.merchant || "")}"><input type="text" value="${escapeHtml(r.merchant || "")}" data-field="merchant" data-idx="${i}" /></td>
       <td><input type="number" step="0.01" value="${r.amount}" data-field="amount" data-idx="${i}" /></td>
-      <td><input type="text" value="${escapeHtml(r.item)}" data-field="item" data-idx="${i}" /></td>
+      <td class="item-cell" title="${escapeHtml(r.item)}"><input type="text" value="${escapeHtml(r.item)}" data-field="item" data-idx="${i}" /></td>
       <td>
         <select data-field="paymentMethod" data-idx="${i}">
           ${PAYMENT_METHODS.map(
@@ -158,9 +189,7 @@ function renderPreview(items) {
       </td>
       <td>
         <select data-field="category" data-idx="${i}">
-          ${getAllSubCategories()
-            .map((c) => `<option value="${c}" ${r.category === c ? "selected" : ""}>${c}</option>`)
-            .join("")}
+          ${cats.map((c) => `<option value="${c}" ${r.category === c ? "selected" : ""}>${c}</option>`).join("")}
         </select>
       </td>
       <td>${escapeHtml(r.parentCategory || getParentCategory(r.category) || "-")}</td>
@@ -168,17 +197,7 @@ function renderPreview(items) {
     )
     .join("");
 
-  tbody.querySelectorAll("input, select").forEach((el) => {
-    el.addEventListener("change", () => {
-      const idx = +el.dataset.idx;
-      const field = el.dataset.field;
-      pendingRecords[idx][field] = field === "amount" ? parseFloat(el.value) : el.value;
-      if (field === "category") {
-        pendingRecords[idx].parentCategory = getParentCategory(el.value) || pendingRecords[idx].parentCategory;
-        renderPreview(pendingRecords);
-      }
-    });
-  });
+  bindPreviewTableEvents();
 }
 
 function confirmSavePending(source, extras = {}) {
@@ -231,6 +250,7 @@ function handleVoiceParse() {
 function initVoiceRecognition() {
   const startBtn = document.getElementById("voice-start");
   const stopBtn = document.getElementById("voice-stop");
+  const mediaBtn = document.getElementById("voice-media-record");
   const statusEl = document.getElementById("voice-status");
   const voiceInput = document.getElementById("voice-input");
 
@@ -238,8 +258,10 @@ function initVoiceRecognition() {
     window.SpeechRecognition || window.webkitSpeechRecognition;
 
   if (!SpeechRecognition) {
-    statusEl.textContent = "浏览器不支持语音识别，请手动输入";
+    statusEl.textContent = "浏览器不支持实时语音识别，请上传音频文件或使用浏览器录音";
     startBtn.disabled = true;
+    initVoiceMediaRecorder(mediaBtn, statusEl, voiceInput);
+    initVoiceFileUpload(voiceInput);
     return;
   }
 
@@ -277,6 +299,153 @@ function initVoiceRecognition() {
     }
   });
   stopBtn.addEventListener("click", () => recognition.stop());
+  initVoiceFileUpload(voiceInput);
+}
+
+function initVoiceMediaRecorder(mediaBtn, statusEl, voiceInput) {
+  if (!mediaBtn || typeof MediaRecorder === "undefined") return;
+
+  const run = () => {
+    const VA = window.VoiceAudio;
+    const mime = VA?.getBestRecordMimeType?.() || "";
+    if (!mime) {
+      mediaBtn.classList.add("hidden");
+      return;
+    }
+    mediaBtn.classList.remove("hidden");
+
+    let recorder = null;
+    let chunks = [];
+    let stream = null;
+
+    mediaBtn.addEventListener("click", async () => {
+      if (recorder?.state === "recording") {
+        recorder.stop();
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = [];
+        recorder = new MediaRecorder(stream, { mimeType: mime });
+        recorder.ondataavailable = (e) => {
+          if (e.data?.size) chunks.push(e.data);
+        };
+        recorder.onstop = async () => {
+          stream?.getTracks().forEach((t) => t.stop());
+          stream = null;
+          mediaBtn.textContent = "浏览器录音";
+          statusEl.textContent = "正在识别录音…";
+          const blob = new Blob(chunks, { type: mime });
+          const ext = mime.includes("webm") ? "webm" : mime.includes("mp4") ? "m4a" : "wav";
+          try {
+            await ensureVoiceAudioReady();
+            const text = await window.VoiceAudio.transcribeBlob(blob, `record.${ext}`, (msg) => {
+              statusEl.textContent = msg;
+            });
+            if (text) {
+              voiceInput.value = voiceInput.value ? `${voiceInput.value.trim()} ${text}` : text;
+              statusEl.textContent = "录音识别完成";
+            } else {
+              statusEl.textContent = "未识别到内容";
+            }
+          } catch (err) {
+            statusEl.textContent = err.message || "录音识别失败";
+          }
+        };
+        recorder.start();
+        mediaBtn.textContent = "停止录音";
+        statusEl.textContent = "浏览器录音中…";
+      } catch {
+        statusEl.textContent = "无法访问麦克风";
+      }
+    });
+  };
+
+  if (window.VoiceAudio) run();
+  else window.addEventListener("voice-audio-ready", run, { once: true });
+}
+
+function ensureVoiceAudioReady() {
+  if (window.VoiceAudio) return Promise.resolve();
+  return new Promise((resolve) => {
+    window.addEventListener("voice-audio-ready", () => resolve(), { once: true });
+  });
+}
+
+async function transcribeVoiceFiles(files, voiceInput, progressEl) {
+  await ensureVoiceAudioReady();
+  const VA = window.VoiceAudio;
+  if (!VA) throw new Error("语音模块未加载");
+
+  const list = Array.from(files || []);
+  if (list.length === 0) return;
+
+  let merged = voiceInput.value.trim();
+  for (let i = 0; i < list.length; i++) {
+    const file = list[i];
+    const check = VA.validateAudioFile(file);
+    if (!check.ok) {
+      if (progressEl) progressEl.textContent = check.message;
+      continue;
+    }
+    if (progressEl) {
+      progressEl.textContent = list.length > 1
+        ? `正在识别 ${i + 1}/${list.length}：${file.name}`
+        : `正在识别：${file.name}`;
+    }
+    try {
+      const text = await VA.transcribeAudioFile(file, (msg) => {
+        if (progressEl) progressEl.textContent = `${file.name}：${msg}`;
+      });
+      if (text) merged = merged ? `${merged} ${text}` : text;
+    } catch (err) {
+      if (progressEl) progressEl.textContent = `${file.name} 识别失败：${err.message || "未知错误"}`;
+      return;
+    }
+  }
+  voiceInput.value = merged;
+  if (progressEl) {
+    progressEl.textContent = merged ? "音频识别完成，可继续编辑或智能解析" : "未识别到有效内容";
+  }
+}
+
+function initVoiceFileUpload(voiceInput) {
+  const input = document.getElementById("voice-audio-files");
+  const zone = document.getElementById("voice-file-zone");
+  const progressEl = document.getElementById("voice-file-progress");
+  if (!input || !zone) return;
+
+  input.addEventListener("change", async () => {
+    if (!input.files?.length) return;
+    try {
+      await transcribeVoiceFiles(input.files, voiceInput, progressEl);
+    } catch (err) {
+      if (progressEl) progressEl.textContent = err.message || "识别失败";
+    }
+    input.value = "";
+  });
+
+  zone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    zone.classList.add("drag-over");
+  });
+  zone.addEventListener("dragleave", () => zone.classList.remove("drag-over"));
+  zone.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    zone.classList.remove("drag-over");
+    const files = Array.from(e.dataTransfer?.files || []).filter((f) =>
+      window.VoiceAudio ? window.VoiceAudio.isAudioFile(f) : /\.(mp3|wav|m4a|aac|ogg|webm|flac|amr|3gp|caf)/i.test(f.name)
+    );
+    if (files.length === 0) {
+      if (progressEl) progressEl.textContent = "请拖入支持的音频文件";
+      return;
+    }
+    try {
+      await transcribeVoiceFiles(files, voiceInput, progressEl);
+    } catch (err) {
+      if (progressEl) progressEl.textContent = err.message || "识别失败";
+    }
+  });
 }
 
 /* ---------- Records table ---------- */
@@ -301,6 +470,7 @@ function openEditModal(recordId) {
   document.getElementById("edit-date").value = record.date;
   document.getElementById("edit-amount").value = record.amount;
   document.getElementById("edit-item").value = record.item || "";
+  document.getElementById("edit-merchant").value = record.merchant || "";
   document.getElementById("edit-note").value = record.note || "";
   const paySel = document.getElementById("edit-payment");
   paySel.innerHTML = [...PAYMENT_METHODS, "未知"]
@@ -319,6 +489,7 @@ function saveEditModal() {
   record.date = document.getElementById("edit-date").value;
   record.amount = parseFloat(document.getElementById("edit-amount").value) || 0;
   record.item = document.getElementById("edit-item").value.trim();
+  record.merchant = document.getElementById("edit-merchant").value.trim();
   record.paymentMethod = document.getElementById("edit-payment").value;
   record.category = document.getElementById("edit-category").value;
   record.parentCategory = getParentCategory(record.category) || record.parentCategory;
@@ -337,7 +508,7 @@ function renderRecordsTable() {
   const filtered = records
     .filter((r) => {
       if (!search) return true;
-      return [r.item, r.category, r.parentCategory, r.note, r.paymentMethod, r.createdByName]
+      return [r.item, r.merchant, r.category, r.parentCategory, r.note, r.paymentMethod, r.createdByName]
         .join(" ")
         .toLowerCase()
         .includes(search);
@@ -345,20 +516,22 @@ function renderRecordsTable() {
     .sort((a, b) => (a.date < b.date ? 1 : -1));
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="9" class="empty">暂无记录</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" class="empty">暂无记录</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = filtered
+  const slice = filtered.slice(0, recordsRenderLimit);
+  tbody.innerHTML = slice
     .map((r) => {
       const canEdit = canEditRecord(r);
       const canDel = canDeleteRecord(r);
-      const ops = [];
+      const ops = [`<button class="btn-secondary btn-sm" data-detail="${r.id}">详情</button>`];
       if (canEdit) ops.push(`<button class="btn-secondary btn-sm" data-edit="${r.id}">编辑</button>`);
       if (canDel) ops.push(`<button class="btn-danger btn-sm" data-delete="${r.id}">删除</button>`);
       return `
     <tr>
       <td>${r.date}</td>
+      <td>${escapeHtml(r.merchant || "-")}</td>
       <td>${escapeHtml(r.item)}</td>
       <td>${formatRecordAmountDisplay(r)}</td>
       <td>${escapeHtml(r.paymentMethod)}</td>
@@ -366,10 +539,18 @@ function renderRecordsTable() {
       <td>${escapeHtml(r.category)}</td>
       <td>${escapeHtml(r.createdByName || "-")}</td>
       <td class="note-cell">${formatDateTime(r.createdAt)}</td>
-      <td>${ops.join(" ") || "-"}</td>
+      <td>${ops.join(" ")}</td>
     </tr>`;
     })
     .join("");
+
+  if (filtered.length > recordsRenderLimit) {
+    tbody.innerHTML += `<tr><td colspan="10" class="empty"><button type="button" class="btn-secondary btn-sm" id="records-load-more">加载更多（已显示 ${recordsRenderLimit}/${filtered.length}）</button></td></tr>`;
+    document.getElementById("records-load-more")?.addEventListener("click", () => {
+      recordsRenderLimit += 200;
+      renderRecordsTable();
+    });
+  }
 
   tbody.querySelectorAll("[data-delete]").forEach((btn) => {
     btn.addEventListener("click", () => deleteRecordToRecycle(btn.dataset.delete));
@@ -377,18 +558,132 @@ function renderRecordsTable() {
   tbody.querySelectorAll("[data-edit]").forEach((btn) => {
     btn.addEventListener("click", () => openEditModal(btn.dataset.edit));
   });
+  tbody.querySelectorAll("[data-detail]").forEach((btn) => {
+    btn.addEventListener("click", () => showRecordDetail(btn.dataset.detail));
+  });
+}
+
+function showRecordDetail(recordId) {
+  const r = records.find((x) => x.id === recordId);
+  if (!r) return;
+  const lines = [
+    `日期：${r.date}`,
+    `商家：${r.merchant || "-"}`,
+    `物品/服务：${r.item || "-"}`,
+    `金额：${formatRecordAmountDisplay(r)}`,
+    `付款：${r.paymentMethod}`,
+    `分类：${r.parentCategory} / ${r.category}`,
+    `备注：${r.note || "-"}`,
+    `录入：${r.createdByName || "-"} · ${formatDateTime(r.createdAt)}`,
+  ];
+  if (r.rawText) lines.push(`原始：${r.rawText}`);
+  alert(lines.join("\n"));
 }
 
 /* ---------- Recycle ---------- */
+function updateRecycleSelectedCount() {
+  const n = recycleSelected.size;
+  const c1 = document.getElementById("recycle-selected-count");
+  const c2 = document.getElementById("recycle-selected-count-2");
+  if (c1) c1.textContent = n;
+  if (c2) c2.textContent = n;
+}
+
+function initRecycleBatchEvents() {
+  const toggle = document.getElementById("recycle-toggle-batch");
+  if (!toggle || toggle.dataset.bound) return;
+  toggle.dataset.bound = "1";
+
+  toggle.addEventListener("click", () => {
+    recycleBatchMode = !recycleBatchMode;
+    recycleSelected.clear();
+    toggle.textContent = recycleBatchMode ? "退出批量" : "批量操作";
+    document.getElementById("recycle-batch-actions")?.classList.toggle("hidden", !recycleBatchMode);
+    document.getElementById("recycle-check-col")?.classList.toggle("hidden", !recycleBatchMode);
+    document.getElementById("recycle-ops-col")?.classList.toggle("hidden", recycleBatchMode);
+    updateRecycleSelectedCount();
+    renderRecycleTable();
+  });
+
+  document.getElementById("recycle-select-all")?.addEventListener("click", () => {
+    const session = getSession();
+    getVisibleRecycleItems(session.familyId).forEach((item) => {
+      if (canManageRecycleItem(item)) recycleSelected.add(item.id);
+    });
+    updateRecycleSelectedCount();
+    renderRecycleTable();
+  });
+
+  document.getElementById("recycle-clear-selection")?.addEventListener("click", () => {
+    recycleSelected.clear();
+    updateRecycleSelectedCount();
+    renderRecycleTable();
+  });
+
+  document.getElementById("recycle-batch-restore")?.addEventListener("click", () => {
+    if (recycleSelected.size === 0) {
+      alert("请先选择记录");
+      return;
+    }
+    if (!confirm(`确定恢复选中的 ${recycleSelected.size} 条记录？`)) return;
+    const session = getSession();
+    const ids = [...recycleSelected];
+    const hint = document.getElementById("recycle-loading-hint");
+    hint?.classList.remove("hidden");
+    setTimeout(() => {
+      const result = restoreManyFromRecycle(session.familyId, ids, canManageRecycleItem);
+      if (result.count > 0) {
+        records.push(...result.restored);
+        saveRecords();
+        renderSummary();
+      }
+      recycleSelected.clear();
+      recycleBatchMode = false;
+      toggle.textContent = "批量操作";
+      document.getElementById("recycle-batch-actions")?.classList.add("hidden");
+      document.getElementById("recycle-check-col")?.classList.add("hidden");
+      document.getElementById("recycle-ops-col")?.classList.remove("hidden");
+      hint?.classList.add("hidden");
+      updateRecycleSelectedCount();
+      renderRecycleTable();
+    }, 0);
+  });
+
+  document.getElementById("recycle-batch-purge")?.addEventListener("click", () => {
+    if (recycleSelected.size === 0) {
+      alert("请先选择记录");
+      return;
+    }
+    if (!confirm(`永久删除 ${recycleSelected.size} 条记录后无法恢复，确定？`)) return;
+    const session = getSession();
+    const ids = [...recycleSelected];
+    const hint = document.getElementById("recycle-loading-hint");
+    hint?.classList.remove("hidden");
+    setTimeout(() => {
+      permanentDeleteMany(session.familyId, ids, canManageRecycleItem);
+      recycleSelected.clear();
+      recycleBatchMode = false;
+      toggle.textContent = "批量操作";
+      document.getElementById("recycle-batch-actions")?.classList.add("hidden");
+      document.getElementById("recycle-check-col")?.classList.add("hidden");
+      document.getElementById("recycle-ops-col")?.classList.remove("hidden");
+      hint?.classList.add("hidden");
+      updateRecycleSelectedCount();
+      renderRecycleTable();
+    }, 0);
+  });
+}
+
 function renderRecycleTable() {
   const session = getSession();
   const tbody = document.getElementById("recycle-tbody");
   const items = getVisibleRecycleItems(session.familyId).sort(
     (a, b) => new Date(b.deletedAt) - new Date(a.deletedAt)
   );
+  const colSpan = recycleBatchMode ? 7 : 6;
 
   if (items.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty">回收站为空</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${colSpan}" class="empty">回收站为空</td></tr>`;
     return;
   }
 
@@ -396,20 +691,39 @@ function renderRecycleTable() {
     .map((item) => {
       if (!canViewRecycleItem(item)) return "";
       const canManage = canManageRecycleItem(item);
+      const checkCol = recycleBatchMode
+        ? `<td class="recycle-check-col">${canManage ? `<input type="checkbox" data-recycle-check="${item.id}" ${recycleSelected.has(item.id) ? "checked" : ""} />` : ""}</td>`
+        : "";
+      const opsCol = !recycleBatchMode
+        ? `<td>
+        ${canManage ? `<button class="btn-secondary btn-sm" data-restore="${item.id}">恢复</button>` : ""}
+        ${canManage ? `<button class="btn-danger btn-sm" data-purge="${item.id}">永久删除</button>` : ""}
+      </td>`
+        : "";
       return `
-    <tr>
+    <tr class="${recycleSelected.has(item.id) ? "selected" : ""}">
+      ${checkCol}
       <td>${formatDateTime(item.deletedAt)}</td>
       <td>${item.date}</td>
       <td>${escapeHtml(item.item)}</td>
       <td>${formatRecordAmountDisplay(item)}</td>
       <td>${escapeHtml(item.createdByName || item.deletedByName)}</td>
-      <td>
-        ${canManage ? `<button class="btn-secondary btn-sm" data-restore="${item.id}">恢复</button>` : ""}
-        ${canManage ? `<button class="btn-danger btn-sm" data-purge="${item.id}">永久删除</button>` : ""}
-      </td>
+      ${opsCol}
     </tr>`;
     })
     .join("");
+
+  if (recycleBatchMode) {
+    tbody.querySelectorAll("[data-recycle-check]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        if (cb.checked) recycleSelected.add(cb.dataset.recycleCheck);
+        else recycleSelected.delete(cb.dataset.recycleCheck);
+        updateRecycleSelectedCount();
+        cb.closest("tr")?.classList.toggle("selected", cb.checked);
+      });
+    });
+    return;
+  }
 
   tbody.querySelectorAll("[data-restore]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -671,12 +985,16 @@ function renderCategoryFilterList(parentsForScope, selectedSet) {
   const available = getSubCategoriesForParents(parents);
   const selected = selectedSet || new Set(committedCategoryFilters.filter((c) => available.includes(c)));
 
-  if (parents.length > 0) {
-    list.innerHTML = parents
-      .map((parent) => {
-        const children = categoryTree[parent] || [];
-        if (children.length === 0) return "";
-        return `
+  if (parents.length === 0) {
+    list.innerHTML = `<div class="excel-filter-empty">请先在「大类」中选择至少一个大类</div>`;
+    return;
+  }
+
+  list.innerHTML = parents
+    .map((parent) => {
+      const children = categoryTree[parent] || [];
+      if (children.length === 0) return "";
+      return `
         <div class="excel-filter-group" data-group="${escapeHtml(parent)}">
           <div class="excel-filter-group-title">${escapeHtml(parent)}</div>
           ${children
@@ -689,19 +1007,8 @@ function renderCategoryFilterList(parentsForScope, selectedSet) {
             )
             .join("")}
         </div>`;
-      })
-      .join("");
-  } else {
-    list.innerHTML = available
-      .map(
-        (c) => `
-    <label class="excel-filter-item" data-label="${escapeHtml(c)}">
-      <span class="excel-filter-item-text">${escapeHtml(c)}</span>
-      <input type="checkbox" value="${escapeHtml(c)}" ${selected.has(c) ? "checked" : ""} />
-    </label>`
-      )
-      .join("");
-  }
+    })
+    .join("");
 }
 
 function renderAnalysisCategoryFilters() {
@@ -760,14 +1067,22 @@ function filterExcelListSearch(listId, keyword) {
 
 function commitParentFilter() {
   committedParentFilters = readCheckedFromList("filter-parent-list");
-  const available = getSubCategoriesForParents(committedParentFilters);
-  committedCategoryFilters = committedCategoryFilters.filter((c) => available.includes(c));
+  if (committedParentFilters.length === 0) {
+    committedCategoryFilters = [];
+  } else {
+    const available = getSubCategoriesForParents(committedParentFilters);
+    committedCategoryFilters = committedCategoryFilters.filter((c) => available.includes(c));
+  }
   updateFilterTriggerLabels();
   closeExcelFilterPanels();
   applyAnalysis();
 }
 
 function commitCategoryFilter() {
+  if (committedParentFilters.length === 0) {
+    alert("请先在「大类」中选择至少一个大类");
+    return;
+  }
   committedCategoryFilters = readCheckedFromList("filter-category-list");
   updateFilterTriggerLabels();
   closeExcelFilterPanels();
@@ -788,7 +1103,10 @@ function initAnalysisFilterEvents() {
     panel.addEventListener("click", (e) => e.stopPropagation());
   });
 
-  document.addEventListener("click", () => closeExcelFilterPanels());
+  document.addEventListener("click", (e) => {
+    if (e.target.closest(".excel-filter")) return;
+    closeExcelFilterPanels();
+  });
 
   document.getElementById("filter-parent-search")?.addEventListener("input", (e) => {
     filterExcelListSearch("filter-parent-list", e.target.value);
@@ -828,8 +1146,17 @@ function initAnalysisFilterEvents() {
   document.querySelectorAll("[data-filter-ok]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.preventDefault();
+      e.stopPropagation();
       if (btn.dataset.filterOk === "parent") commitParentFilter();
       else commitCategoryFilter();
+    });
+  });
+
+  document.querySelectorAll("[data-filter-cancel]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeExcelFilterPanels();
     });
   });
 }
@@ -983,25 +1310,61 @@ function getFilteredRecords() {
   });
 }
 
+function setAnalysisLoading(show, text) {
+  const el = document.getElementById("analysis-loading");
+  const textEl = document.getElementById("analysis-loading-text");
+  if (!el) return;
+  el.classList.toggle("hidden", !show);
+  if (textEl && text) textEl.textContent = text;
+}
+
 function applyAnalysis() {
-  const filtered = getFilteredRecords();
-  const dimension = document.getElementById("time-dimension")?.value || "month";
+  const token = ++analysisApplyToken;
+  setAnalysisLoading(true, "正在分析消费数据…");
 
-  renderAnalysisStats(filtered);
-  renderAnalysisTable(filtered);
+  const run = () => {
+    if (token !== analysisApplyToken) return;
 
-  const bySub = {};
-  const byParent = {};
-  filtered.forEach((r) => {
-    bySub[r.category] = (bySub[r.category] || 0) + getRecordAmountCny(r);
-    byParent[r.parentCategory] = (byParent[r.parentCategory] || 0) + getRecordAmountCny(r);
-  });
+    const start = document.getElementById("filter-start")?.value;
+    const end = document.getElementById("filter-end")?.value;
+    const parents = getSelectedParents();
+    const categories = getSelectedCategories();
+    const dimension = document.getElementById("time-dimension")?.value || "month";
+    const parentSet = parents.length > 0 ? new Set(parents) : null;
+    const categorySet = categories.length > 0 ? new Set(categories) : null;
 
-  buildDoughnutChart("parent-chart", parentChart, (c) => { parentChart = c; }, byParent);
-  buildDoughnutChart("category-chart", categoryChart, (c) => { categoryChart = c; }, bySub);
+    const filtered = [];
+    const bySub = {};
+    const byParent = {};
+    for (let i = 0; i < records.length; i++) {
+      const r = records[i];
+      if (start && r.date < start) continue;
+      if (end && r.date > end) continue;
+      if (parentSet && !parentSet.has(r.parentCategory)) continue;
+      if (categorySet && !categorySet.has(r.category)) continue;
+      filtered.push(r);
+      const amt = getRecordAmountCny(r);
+      bySub[r.category] = (bySub[r.category] || 0) + amt;
+      byParent[r.parentCategory] = (byParent[r.parentCategory] || 0) + amt;
+    }
 
-  const { map, labels } = groupByTime(filtered, dimension);
-  buildTimeChart(map, labels, dimension);
+    if (token !== analysisApplyToken) return;
+
+    renderAnalysisStats(filtered);
+    renderAnalysisTable(filtered);
+    buildDoughnutChart("parent-chart", parentChart, (c) => { parentChart = c; }, byParent);
+    buildDoughnutChart("category-chart", categoryChart, (c) => { categoryChart = c; }, bySub);
+
+    const { map, labels } = groupByTime(filtered, dimension);
+    buildTimeChart(map, labels, dimension);
+    setAnalysisLoading(false);
+  };
+
+  if (records.length > 8000) {
+    setTimeout(run, 0);
+  } else {
+    requestAnimationFrame(run);
+  }
 }
 
 function buildDoughnutChart(canvasId, existing, setter, data) {
@@ -1071,10 +1434,17 @@ function buildTimeChart(timeMap, labels, dimension) {
 
   const hintEl = document.getElementById("time-chart-hint");
   const hintMap = { day: "按日支出走势", week: "按周支出走势", month: "按月支出走势" };
-  if (hintEl) hintEl.textContent = hintMap[dimension] || "支出走势";
+  const baseHint = hintMap[dimension] || "支出走势";
 
   const values = labels.map((k) => timeMap[k] || 0);
   const displayLabels = labels.map((k) => formatTimeLabel(k, dimension));
+  const useLineChart = labels.length > 20;
+
+  if (hintEl) {
+    hintEl.textContent = labels.length
+      ? `${baseHint} · ${useLineChart ? "折线图" : "柱形图"}（${labels.length} 个时间点）`
+      : baseHint;
+  }
 
   if (labels.length === 0 || values.every((v) => v === 0)) {
     toggleChartEmpty("time-chart", true);
@@ -1085,27 +1455,90 @@ function buildTimeChart(timeMap, labels, dimension) {
   toggleChartEmpty("time-chart", false);
 
   const ctx = canvas.getContext("2d");
-  const gradient = ctx.createLinearGradient(0, 0, 0, 280);
-  gradient.addColorStop(0, "rgba(56, 189, 248, 0.35)");
-  gradient.addColorStop(1, "rgba(56, 189, 248, 0.02)");
+  const tooltipConfig = {
+    backgroundColor: "rgba(15, 23, 42, 0.95)",
+    titleColor: "#e5e7eb",
+    bodyColor: "#94a3b8",
+    borderColor: "rgba(56, 189, 248, 0.3)",
+    borderWidth: 1,
+    padding: 10,
+    callbacks: {
+      label: (ctx) => ` 支出 ¥${formatCurrency(ctx.parsed.y)}`,
+    },
+  };
+
+  if (useLineChart) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, 280);
+    gradient.addColorStop(0, "rgba(56, 189, 248, 0.35)");
+    gradient.addColorStop(1, "rgba(56, 189, 248, 0.02)");
+
+    timeChart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: displayLabels,
+        datasets: [{
+          label: "支出金额",
+          data: values,
+          borderColor: "#38bdf8",
+          backgroundColor: gradient,
+          borderWidth: 2.5,
+          tension: 0.35,
+          cubicInterpolationMode: "monotone",
+          fill: true,
+          pointRadius: values.length > 40 ? 0 : 2,
+          pointHoverRadius: 6,
+          pointBackgroundColor: "#38bdf8",
+          pointBorderColor: "#0f172a",
+          pointBorderWidth: 2,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: {
+            ticks: {
+              color: "#94a3b8",
+              font: CHART_FONT,
+              maxRotation: 45,
+              minRotation: 0,
+              autoSkip: true,
+              maxTicksLimit: dimension === "day" ? 12 : 10,
+            },
+            grid: { color: "rgba(51, 65, 85, 0.4)", drawBorder: false },
+          },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              color: "#94a3b8",
+              font: CHART_FONT,
+              callback: (v) => "¥" + v,
+            },
+            grid: { color: "rgba(51, 65, 85, 0.4)", drawBorder: false },
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: tooltipConfig,
+        },
+      },
+    });
+    return;
+  }
 
   timeChart = new Chart(ctx, {
-    type: "line",
+    type: "bar",
     data: {
       labels: displayLabels,
       datasets: [{
         label: "支出金额",
         data: values,
+        backgroundColor: "rgba(56, 189, 248, 0.72)",
         borderColor: "#38bdf8",
-        backgroundColor: gradient,
-        borderWidth: 2.5,
-        tension: 0.35,
-        fill: true,
-        pointRadius: values.length > 20 ? 2 : 4,
-        pointHoverRadius: 6,
-        pointBackgroundColor: "#38bdf8",
-        pointBorderColor: "#0f172a",
-        pointBorderWidth: 2,
+        borderWidth: 1,
+        borderRadius: 6,
+        maxBarThickness: 48,
       }],
     },
     options: {
@@ -1119,10 +1552,8 @@ function buildTimeChart(timeMap, labels, dimension) {
             font: CHART_FONT,
             maxRotation: 45,
             minRotation: 0,
-            autoSkip: true,
-            maxTicksLimit: dimension === "day" ? 12 : 10,
           },
-          grid: { color: "rgba(51, 65, 85, 0.4)", drawBorder: false },
+          grid: { display: false },
         },
         y: {
           beginAtZero: true,
@@ -1136,17 +1567,7 @@ function buildTimeChart(timeMap, labels, dimension) {
       },
       plugins: {
         legend: { display: false },
-        tooltip: {
-          backgroundColor: "rgba(15, 23, 42, 0.95)",
-          titleColor: "#e5e7eb",
-          bodyColor: "#94a3b8",
-          borderColor: "rgba(56, 189, 248, 0.3)",
-          borderWidth: 1,
-          padding: 10,
-          callbacks: {
-            label: (ctx) => ` 支出 ¥${formatCurrency(ctx.parsed.y)}`,
-          },
-        },
+        tooltip: tooltipConfig,
       },
     },
   });
@@ -1235,18 +1656,25 @@ async function importSampleData() {
 
 function initMainApp() {
   const session = getSession();
-  loadCategories(session.familyId);
-  loadRecords();
-  refreshCategorySelects();
-  renderSummary();
+  initCategories().then(() => {
+    loadCategories(session.familyId);
+    loadRecords();
+    refreshCategorySelects();
+    renderSummary();
+    if (isPendingReclassify()) showReclassifyPrompt();
 
-  if (mainAppInited) return;
-  mainAppInited = true;
+    if (mainAppInited) return;
+    mainAppInited = true;
+    bindMainAppEvents();
+  });
+}
 
+function bindMainAppEvents() {
   setupNav();
   setupEntryTabs();
   initVoiceRecognition();
   initAnalysisFilterEvents();
+  initRecycleBatchEvents();
 
   document.getElementById("text-parse").addEventListener("click", handleTextParse);
   initBatchImportUI();
@@ -1263,7 +1691,10 @@ function initMainApp() {
 
   document.getElementById("filter-apply").addEventListener("click", applyAnalysis);
   document.getElementById("time-dimension").addEventListener("change", applyAnalysis);
-  document.getElementById("records-search")?.addEventListener("input", renderRecordsTable);
+  document.getElementById("records-search")?.addEventListener("input", () => {
+    recordsRenderLimit = 200;
+    renderRecordsTable();
+  });
   document.getElementById("import-sample")?.addEventListener("click", importSampleData);
 
   document.getElementById("add-parent-btn")?.addEventListener("click", () => {
@@ -1273,6 +1704,7 @@ function initMainApp() {
       document.getElementById("new-parent").value = "";
       renderCategoryManager();
       refreshCategorySelects();
+      if (isPendingReclassify()) showReclassifyPrompt();
     }
   });
 
@@ -1284,6 +1716,7 @@ function initMainApp() {
       document.getElementById("new-child").value = "";
       renderCategoryManager();
       refreshCategorySelects();
+      if (isPendingReclassify()) showReclassifyPrompt();
     }
   });
 
@@ -1293,7 +1726,13 @@ function initMainApp() {
       resetCategories();
       renderCategoryManager();
       refreshCategorySelects();
+      if (isPendingReclassify()) showReclassifyPrompt();
     }
+  });
+
+  document.getElementById("reclassify-records")?.addEventListener("click", () => {
+    if (!canManageCategories()) return;
+    showReclassifyPrompt();
   });
 
   document.getElementById("edit-save")?.addEventListener("click", saveEditModal);

@@ -414,7 +414,8 @@ function parseTableRow(cells, headerMap, entryDate) {
 
   const dateStr = get(["date", "日期", "消费日期", "时间"]);
   const amountStr = get(["amount", "金额", "消费金额", "花费"]);
-  const item = get(["item", "物品", "购买物品", "商品", "内容", "备注", "说明"]);
+  const item = get(["item", "物品", "购买物品", "商品", "内容", "说明"]);
+  const merchant = get(["merchant", "商家", "店铺", "商户", "交易对方", "卖家", "门店"]);
   const payment = get(["payment", "付款方式", "支付方式", "支付"]);
   const categoryStr = get(["category", "分类", "消费分类"]);
   const parentStr = get(["parent", "大类", "一级分类"]);
@@ -457,12 +458,13 @@ function parseTableRow(cells, headerMap, entryDate) {
     currency: normalized.currency,
     exchangeRate: normalized.exchangeRate,
     item: item || parseItemFromText(cells.join(" "), amountInfo),
+    merchant: merchant || "",
     date,
     paymentMethod: paymentMethod === "未知" && payment ? payment : paymentMethod,
     category,
     parentCategory,
     rawText: cells.join("\t"),
-    note: item,
+    note: get(["note", "备注"]) || item,
   };
 }
 
@@ -485,7 +487,8 @@ function buildHeaderMap(headerCells) {
 const HEADER_ALIASES = {
   date: ["date", "日期", "消费日期", "时间"],
   amount: ["amount", "金额", "消费金额", "花费"],
-  item: ["item", "物品", "购买物品", "商品", "内容", "备注", "说明"],
+  item: ["item", "物品", "购买物品", "商品", "内容", "说明"],
+  merchant: ["merchant", "商家", "店铺", "商户", "交易对方", "卖家", "门店"],
   payment: ["payment", "付款方式", "支付方式", "支付"],
   category: ["category", "分类", "消费分类"],
   parent: ["parent", "大类", "一级分类"],

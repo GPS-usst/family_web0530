@@ -1,0 +1,71 @@
+<view class="container">
+  <view class="card">
+    <view class="card-title">家庭信息</view>
+    <view class="info-row"><text class="info-label">家庭名称</text><text class="field-value">{{family.name}}</text></view>
+    <view class="info-row">
+      <text class="info-label">家庭编号</text>
+      <text class="code field-value">{{familyCode}}</text>
+      <text class="copy-btn" bindtap="copyCode">复制</text>
+    </view>
+    <text class="help-text">家人可通过编号申请加入，由户主审核</text>
+  </view>
+
+  <view class="card" wx:if="{{canApproveJoin && joinRequests.length > 0}}">
+    <view class="card-title">加入申请</view>
+    <view class="join-row" wx:for="{{joinRequests}}" wx:key="id">
+      <text>{{item.username}} 申请加入</text>
+      <view class="join-actions">
+        <text class="action-link" data-id="{{item.id}}" bindtap="approveJoin">同意</text>
+        <text class="action-link danger" data-id="{{item.id}}" bindtap="rejectJoin">拒绝</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">家庭成员</view>
+    <view class="member-row" wx:for="{{members}}" wx:key="userId">
+      <view class="member-info">
+        <text class="member-name">{{item.username}}</text>
+        <text class="member-meta">{{item.roleLabel}} · {{item.joinedAtDisplay}}</text>
+      </view>
+      <picker wx:if="{{canManageFamily && !item.isOwner}}" mode="selector" range="{{item.roleOptionLabels}}" value="{{item.roleIndex}}" data-userid="{{item.userId}}" bindchange="onRoleChange">
+        <text class="action-link">改角色</text>
+      </picker>
+      <text wx:if="{{canManageFamily && !item.isOwner && !item.isSelf}}" class="action-link danger" data-userid="{{item.userId}}" bindtap="removeMember">移除</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">分类管理</view>
+    <text class="help-text" wx:if="{{!canManageCategories}}">您当前为家庭成员，仅可查看分类</text>
+    <view class="cat-group" wx:for="{{categoryTree}}" wx:key="parent">
+      <view class="cat-parent">
+        <text class="cat-parent-name">{{item.parent}}</text>
+        <text wx:if="{{canManageCategories}}" class="action-link danger" data-parent="{{item.parent}}" bindtap="removeParent">删除</text>
+      </view>
+      <view class="cat-children">
+        <view class="cat-child" wx:for="{{item.children}}" wx:for-item="child" wx:key="*this">
+          <text>{{child}}</text>
+          <text wx:if="{{canManageCategories}}" class="cat-del" data-parent="{{item.parent}}" data-child="{{child}}" bindtap="removeChild">×</text>
+        </view>
+      </view>
+    </view>
+    <block wx:if="{{canManageCategories}}">
+      <view class="add-row">
+        <input class="form-input inline" placeholder="新大类名称" value="{{newParent}}" bindinput="onNewParent" />
+        <button class="btn-secondary btn-sm" bindtap="addParent">添加大类</button>
+      </view>
+      <view class="add-row">
+        <picker mode="selector" range="{{parentOptions}}" bindchange="onNewChildParentChange">
+          <view class="filter-chip">{{newChildParent || parentOptions[0] || '选择大类'}}</view>
+        </picker>
+        <input class="form-input inline" placeholder="子分类名称" value="{{newChild}}" bindinput="onNewChild" />
+        <button class="btn-secondary btn-sm" bindtap="addChild">添加</button>
+      </view>
+      <button class="btn-secondary btn-block" bindtap="resetCategories">恢复默认分类</button>
+      <button class="btn-secondary btn-block" bindtap="reclassifyRecords">重新分类历史记录</button>
+    </block>
+  </view>
+
+  <button class="btn-danger btn-block" bindtap="logout">退出登录</button>
+</view>

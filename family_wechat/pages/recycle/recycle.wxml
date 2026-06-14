@@ -1,0 +1,45 @@
+<view class="container">
+  <view class="card">
+    <text class="help-text">删除保留 3 个月可恢复；超 10 万条按先进先出清理</text>
+  </view>
+
+  <view class="batch-toolbar">
+    <text class="batch-btn" bindtap="toggleBatchMode">{{batchMode ? '退出批量' : '批量操作'}}</text>
+    <block wx:if="{{batchMode}}">
+      <text class="batch-btn" bindtap="selectAll">全选</text>
+      <text class="batch-btn" bindtap="clearSelection">取消</text>
+      <text class="batch-btn" bindtap="batchRestore">恢复({{selectedCount}})</text>
+      <text class="batch-btn danger" bindtap="batchPurge">永久删除({{selectedCount}})</text>
+    </block>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading-hint">批量处理中…</view>
+  <view wx:if="{{list.length === 0 && !loading}}" class="empty">回收站为空</view>
+
+  <view
+    class="record-card {{batchMode && item.checked ? 'selected' : ''}}"
+    wx:for="{{list}}"
+    wx:key="id"
+    data-id="{{item.id}}"
+    bindtap="onItemTap"
+  >
+    <view wx:if="{{batchMode && item.canManage}}" class="batch-check">
+      <checkbox checked="{{item.checked}}" color="#07c160" />
+    </view>
+    <view class="record-head">
+      <text class="record-item">{{item.item || '未命名'}}</text>
+      <text class="record-amount">{{item.amountDisplay}}</text>
+    </view>
+    <view class="record-meta">
+      <text>消费 {{item.date}}</text>
+      <text>删除 {{item.deletedAtDisplay}}</text>
+    </view>
+    <view class="record-foot">
+      <text class="record-user">{{item.createdByName || item.deletedByName}}</text>
+      <view class="record-actions" wx:if="{{item.canManage && !batchMode}}">
+        <text class="action-link" data-id="{{item.id}}" catchtap="restoreItem">恢复</text>
+        <text class="action-link danger" data-id="{{item.id}}" catchtap="purgeItem">永久删除</text>
+      </view>
+    </view>
+  </view>
+</view>

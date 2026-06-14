@@ -4,7 +4,10 @@
   "private": true,
   "description": "一个用于家庭消费记录与分析的纯前端网页应用（本地 localStorage 存储）",
   "scripts": {
-    "start": "npx serve ."
+    "start": "npx serve .",
+    "train:platform": "node family_wechat/utils/platform-export/run-train.js",
+    "sync:platform-web": "node scripts/sync-platform-export-web.js",
+    "sync:categories": "node scripts/sync-categories-config.js"
   }
 }
 

@@ -102,7 +102,7 @@
             </div>
             <div class="entry-panel hidden" id="entry-batch">
               <p class="help-text">
-                支持 <strong>TXT / CSV / TSV / JSON</strong> 及 <strong>JPG / PNG / WebP / GIF / BMP</strong>，可多选；选定后自动解析。单文件不超过 10MB，最多 50 个。
+                支持 <strong>TXT / CSV / TSV / JSON</strong> 及 <strong>JPG / PNG / WebP / GIF / BMP</strong>，可多选；选定后自动解析。可识别<strong>微信、支付宝、淘宝、京东、美团、高德</strong>等平台导出的账单。单文件不超过 10MB，最多 50 个。
               </p>
               <div class="batch-dropzone" id="batch-dropzone">
                 <input
@@ -127,11 +127,31 @@
               <span id="batch-message" class="form-message"></span>
             </div>
             <div class="entry-panel hidden" id="entry-voice">
+              <p class="help-text">
+                支持实时录音，或上传音频文件识别。格式包括
+                <strong>MP3、WAV、M4A、AAC、OGG、WebM、FLAC、AMR、3GP、CAF</strong>
+                等（电脑端与移动端录音均可），单文件不超过 15MB。
+              </p>
               <div class="voice-row">
                 <button type="button" id="voice-start" class="btn-secondary">开始录音</button>
                 <button type="button" id="voice-stop" class="btn-secondary" disabled>停止</button>
+                <button type="button" id="voice-media-record" class="btn-secondary hidden">浏览器录音</button>
                 <span id="voice-status" class="voice-status">等待录音</span>
               </div>
+              <div class="voice-file-zone" id="voice-file-zone">
+                <input
+                  type="file"
+                  id="voice-audio-files"
+                  class="batch-files-input"
+                  multiple
+                  accept=".mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.webm,.flac,.wma,.amr,.3gp,.caf,.aiff,.aif,.mp4,audio/*,video/webm,video/mp4"
+                />
+                <div class="voice-file-inner">
+                  <p>点击选择音频文件，或将录音文件拖拽到此处</p>
+                  <label class="btn-secondary file-btn" for="voice-audio-files">选择音频文件</label>
+                </div>
+              </div>
+              <div id="voice-file-progress" class="voice-file-progress"></div>
               <textarea id="voice-input" rows="4" placeholder="可说多条，如：今天早餐三十块，午饭一百块，晚饭两百块"></textarea>
               <div class="form-actions">
                 <button id="voice-parse" class="btn-primary">智能解析</button>
@@ -139,11 +159,21 @@
               </div>
             </div>
             <div id="preview-panel" class="preview-panel hidden">
-              <h3>解析预览（可编辑后保存）</h3>
-              <div class="table-scroll">
+              <h3>解析预览（<span id="preview-count">0</span> 条，表格可横向滚动）</h3>
+              <div class="table-scroll preview-table-scroll">
                 <table class="preview-table">
+                  <colgroup>
+                    <col class="col-idx" />
+                    <col class="col-date" />
+                    <col class="col-merchant" />
+                    <col class="col-amount" />
+                    <col class="col-item" />
+                    <col class="col-pay" />
+                    <col class="col-cat" />
+                    <col class="col-parent" />
+                  </colgroup>
                   <thead>
-                    <tr><th>日期</th><th>金额</th><th>购买物品</th><th>付款方式</th><th>子分类</th><th>大类</th></tr>
+                    <tr><th>#</th><th>日期</th><th>商家</th><th>金额</th><th>购买物品</th><th>付款方式</th><th>子分类</th><th>大类</th></tr>
                   </thead>
                   <tbody id="preview-tbody"></tbody>
                 </table>
@@ -168,6 +198,7 @@
                 <thead>
                   <tr>
                     <th>消费日期</th>
+                    <th>商家</th>
                     <th>购买物品</th>
                     <th>金额</th>
                     <th>付款方式</th>
@@ -188,16 +219,27 @@
           <div class="panel">
             <h2>回收站</h2>
             <p class="help-text">删除后保留 3 个月可恢复；超 10 万条按先进先出清理。家庭成员仅可操作自己的记录。</p>
+            <div class="batch-toolbar recycle-batch-toolbar">
+              <button type="button" id="recycle-toggle-batch" class="btn-secondary btn-sm">批量操作</button>
+              <span id="recycle-batch-actions" class="hidden">
+                <button type="button" id="recycle-select-all" class="btn-secondary btn-sm">全选</button>
+                <button type="button" id="recycle-clear-selection" class="btn-secondary btn-sm">取消</button>
+                <button type="button" id="recycle-batch-restore" class="btn-secondary btn-sm">恢复(<span id="recycle-selected-count">0</span>)</button>
+                <button type="button" id="recycle-batch-purge" class="btn-danger btn-sm">永久删除(<span id="recycle-selected-count-2">0</span>)</button>
+              </span>
+              <span id="recycle-loading-hint" class="hidden loading-hint-inline">批量处理中…</span>
+            </div>
             <div class="table-scroll records-table-wrap">
               <table>
                 <thead>
                   <tr>
+                    <th id="recycle-check-col" class="hidden recycle-check-col"></th>
                     <th>删除时间</th>
                     <th>消费日期</th>
                     <th>物品</th>
                     <th>金额</th>
                     <th>录入者</th>
-                    <th>操作</th>
+                    <th id="recycle-ops-col">操作</th>
                   </tr>
                 </thead>
                 <tbody id="recycle-tbody"></tbody>
@@ -207,7 +249,13 @@
         </section>
 
         <section class="section hidden" id="section-analysis">
-          <div class="panel">
+          <div class="panel analysis-panel">
+            <div id="analysis-loading" class="analysis-loading hidden">
+              <div class="analysis-loading-box">
+                <div class="analysis-loading-spinner"></div>
+                <p id="analysis-loading-text">正在分析消费数据…</p>
+              </div>
+            </div>
             <h2>消费分析</h2>
             <div class="filters analysis-filters">
               <label>起始<input type="date" id="filter-start" value="2026-03-01" /></label>
@@ -228,6 +276,7 @@
                     </div>
                     <div id="filter-parent-list" class="excel-filter-list"></div>
                     <div class="excel-filter-footer">
+                      <button type="button" class="btn-secondary btn-sm" data-filter-cancel="parent">取消</button>
                       <button type="button" class="btn-primary btn-sm" data-filter-ok="parent">确定</button>
                     </div>
                   </div>
@@ -249,6 +298,7 @@
                     </div>
                     <div id="filter-category-list" class="excel-filter-list"></div>
                     <div class="excel-filter-footer">
+                      <button type="button" class="btn-secondary btn-sm" data-filter-cancel="category">取消</button>
                       <button type="button" class="btn-primary btn-sm" data-filter-ok="category">确定</button>
                     </div>
                   </div>
@@ -318,6 +368,7 @@
                   <button id="add-child-btn" class="btn-secondary">添加子分类</button>
                 </div>
                 <button id="reset-categories" class="btn-danger">恢复默认分类</button>
+                <button id="reclassify-records" class="btn-secondary">重新分类历史记录</button>
               </div>
             </div>
           </div>
@@ -339,6 +390,7 @@
           <label class="readonly-field">录入时间<span id="edit-created-at"></span></label>
           <label>消费日期<input type="date" id="edit-date" required /></label>
           <label>金额<input type="number" step="0.01" id="edit-amount" required /></label>
+          <label>商家<input type="text" id="edit-merchant" /></label>
           <label>购买物品<input type="text" id="edit-item" /></label>
           <label>付款方式<select id="edit-payment"></select></label>
           <label>子分类<select id="edit-category"></select></label>
@@ -351,6 +403,7 @@
       </div>
     </div>
 
+    <script type="module" src="./js/voice-audio.js"></script>
     <script src="./js/auth.js"></script>
     <script src="./js/family.js"></script>
     <script src="./js/permissions.js"></script>
@@ -358,6 +411,7 @@
     <script src="./js/currency.js"></script>
     <script src="./js/categories.js"></script>
     <script src="./js/parser.js"></script>
+    <script src="./js/platform-export.js"></script>
     <script src="./js/ocr.js"></script>
     <script src="./js/batch-import.js"></script>
     <script src="./js/ui-auth.js"></script>

@@ -52,20 +52,57 @@ function moveToRecycle(familyId, record, deletedBy, deletedByName) {
 }
 
 function restoreFromRecycle(familyId, recycleId) {
-  purgeRecycleBin(familyId);
-  const items = loadRecycle(familyId);
-  const idx = items.findIndex((i) => i.id === recycleId);
-  if (idx < 0) return null;
-  const [item] = items.splice(idx, 1);
-  saveRecycle(familyId, items);
+  const result = restoreManyFromRecycle(familyId, [recycleId]);
+  return result.restored[0] || null;
+}
+
+function stripRecycleMeta(item) {
   const { deletedAt, deletedBy, deletedByName, ...record } = item;
   return record;
 }
 
-function permanentDeleteRecycle(familyId, recycleId) {
+function restoreManyFromRecycle(familyId, ids, canRestore) {
+  const idSet = ids instanceof Set ? ids : new Set(ids || []);
+  if (!familyId || idSet.size === 0) {
+    return { restored: [], count: 0 };
+  }
   purgeRecycleBin(familyId);
-  const items = loadRecycle(familyId).filter((i) => i.id !== recycleId);
-  saveRecycle(familyId, items);
+  const items = loadRecycle(familyId);
+  const restored = [];
+  const kept = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (idSet.has(item.id) && (!canRestore || canRestore(item))) {
+      restored.push(stripRecycleMeta(item));
+    } else {
+      kept.push(item);
+    }
+  }
+  saveRecycle(familyId, kept);
+  return { restored, count: restored.length };
+}
+
+function permanentDeleteRecycle(familyId, recycleId) {
+  return permanentDeleteMany(familyId, [recycleId]);
+}
+
+function permanentDeleteMany(familyId, ids, canDelete) {
+  const idSet = ids instanceof Set ? ids : new Set(ids || []);
+  if (!familyId || idSet.size === 0) return 0;
+  purgeRecycleBin(familyId);
+  const items = loadRecycle(familyId);
+  let deleted = 0;
+  const kept = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (idSet.has(item.id) && (!canDelete || canDelete(item))) {
+      deleted += 1;
+    } else {
+      kept.push(item);
+    }
+  }
+  saveRecycle(familyId, kept);
+  return deleted;
 }
 
 function getVisibleRecycleItems(familyId) {

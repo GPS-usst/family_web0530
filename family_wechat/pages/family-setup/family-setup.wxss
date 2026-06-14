@@ -1,0 +1,38 @@
+.setup-page {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #f5f5f5;
+  overflow: hidden;
+}
+
+.setup-status {
+  background: #07c160;
+  flex-shrink: 0;
+}
+
+.setup-nav {
+  background: #07c160;
+  color: #fff;
+  font-size: 34rpx;
+  font-weight: 600;
+  text-align: center;
+  padding: 20rpx 32rpx 24rpx;
+}
+
+.setup-scroll {
+  flex: 1;
+  height: 0;
+}
+
+.setup-inner {
+  padding: 24rpx;
+  padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.setup-msg {
+  display: block;
+  text-align: center;
+  padding: 16rpx;
+}

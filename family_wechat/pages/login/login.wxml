@@ -1,0 +1,46 @@
+<view class="auth-page">
+  <view class="auth-status" style="height: {{statusBarHeight}}px;"></view>
+
+  <scroll-view scroll-y class="auth-scroll" enhanced show-scrollbar="{{false}}">
+    <view class="auth-inner">
+      <view class="brand">
+        <view class="brand-logo">¥</view>
+        <view class="brand-text">
+          <text class="brand-title">家庭财务助手</text>
+          <text class="brand-sub">智能录入 · 云端同步 · 多维分析</text>
+        </view>
+      </view>
+
+      <block wx:if="{{useCloud}}">
+        <view class="auth-card">
+          <text class="help-text" style="display:block;margin-bottom:24rpx;">使用微信授权登录，数据保存在云开发数据库，换机可恢复。</text>
+          <button class="btn-primary btn-submit" loading="{{logging}}" bindtap="onWeChatLogin">微信一键登录</button>
+          <text class="form-msg {{msgType === 'error' ? 'msg-error' : 'msg-success'}}" wx:if="{{message}}">{{message}}</text>
+        </view>
+      </block>
+
+      <block wx:else>
+        <view class="auth-tabs">
+          <view class="auth-tab {{mode === 'login' ? 'active' : ''}}" data-mode="login" bindtap="switchMode">登录</view>
+          <view class="auth-tab {{mode === 'register' ? 'active' : ''}}" data-mode="register" bindtap="switchMode">注册</view>
+        </view>
+        <view class="auth-card">
+          <view class="field">
+            <text class="form-label">账户名</text>
+            <input class="form-input" placeholder="请输入账户名" value="{{username}}" bindinput="onUsernameInput" />
+          </view>
+          <view class="field">
+            <text class="form-label">密码</text>
+            <input class="form-input" password placeholder="请输入密码" value="{{password}}" bindinput="onPasswordInput" />
+          </view>
+          <view class="field" wx:if="{{mode === 'register'}}">
+            <text class="form-label">确认密码</text>
+            <input class="form-input" password placeholder="再次输入密码" value="{{password2}}" bindinput="onPassword2Input" />
+          </view>
+          <button class="btn-primary btn-submit" bindtap="onSubmit">{{mode === 'login' ? '登录' : '注册'}}</button>
+          <text class="form-msg {{msgType === 'error' ? 'msg-error' : 'msg-success'}}" wx:if="{{message}}">{{message}}</text>
+        </view>
+      </block>
+    </view>
+  </scroll-view>
+</view>

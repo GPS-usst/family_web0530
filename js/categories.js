@@ -1,55 +1,124 @@
 /**
- * 分层消费分类体系
- * parent -> children 映射，支持自定义扩展
+ * 消费分类：读取 config/categories.json，用户修改后写入 localStorage
  */
 function categoryStorageKey(familyId) {
   return `hf-categories-${familyId || "default"}`;
 }
 
-const DEFAULT_CATEGORY_TREE = {
-  生活必须品: ["住房", "饮食", "交通"],
-  日常消费: ["购物"],
-  生活品质提升: ["旅游", "健身"],
-  人生投资: ["学习", "书籍"],
-};
+function categoryConfigStorageKey(familyId) {
+  return `hf-category-config-${familyId || "default"}`;
+}
 
-/** 关键词 -> 子分类 自动归类规则 */
-const AUTO_CLASSIFY_RULES = [
-  { keywords: ["房租", "房贷", "物业", "水电", "燃气", "宽带", "住房", "租金", "电费", "水费"], category: "住房" },
-  { keywords: ["餐", "饭", "菜", "外卖", "早餐", "午餐", "晚餐", "咖啡", "奶茶", "水果", "超市", "生鲜", "饮食", "吃"], category: "饮食" },
-  { keywords: ["地铁", "公交", "打车", "滴滴", "出租", "高铁", "火车", "机票", "加油", "停车", "交通", "出行"], category: "交通" },
-  { keywords: ["淘宝", "京东", "拼多多", "购物", "衣服", "鞋", "包", "化妆品", "日用品", "家电"], category: "购物" },
-  { keywords: ["旅游", "酒店", "民宿", "景点", "门票", "度假", "旅行"], category: "旅游" },
-  { keywords: ["健身", "瑜伽", "游泳", "球馆", "跑步", "运动"], category: "健身" },
-  { keywords: ["课程", "培训", "学习", "网课", "教育", "考试"], category: "学习" },
-  { keywords: ["书", "书籍", "图书", "阅读", "电子书"], category: "书籍" },
-];
+function pendingReclassifyKey(familyId) {
+  return `hf-pending-reclassify-${familyId || "default"}`;
+}
 
+let bundledConfig = null;
 let categoryTree = {};
+let categoryConfig = null;
+let configLoaded = false;
+
+function cloneConfig(config) {
+  return JSON.parse(JSON.stringify(config));
+}
+
+function normalizeConfig(raw) {
+  const base = cloneConfig(bundledConfig || { version: 2, categories: {}, defaults: {}, classifyRules: { itemRules: [], merchantRules: [] } });
+  if (!raw || typeof raw !== "object") return base;
+  if (raw.categories) base.categories = raw.categories;
+  if (raw.defaults) base.defaults = { ...base.defaults, ...raw.defaults };
+  if (raw.classifyRules) {
+    base.classifyRules = {
+      itemRules: raw.classifyRules.itemRules || base.classifyRules.itemRules,
+      merchantRules: raw.classifyRules.merchantRules || base.classifyRules.merchantRules,
+    };
+  }
+  base.version = raw.version || base.version;
+  return base;
+}
+
+async function loadBundledConfig() {
+  if (bundledConfig) return bundledConfig;
+  const res = await fetch("./config/categories.json");
+  bundledConfig = await res.json();
+  return bundledConfig;
+}
+
+async function loadCategoryConfig(familyId) {
+  await loadBundledConfig();
+  const fid = familyId || getSession()?.familyId;
+  const configKey = categoryConfigStorageKey(fid);
+  let saved = null;
+  try {
+    const raw = localStorage.getItem(configKey);
+    if (raw) saved = JSON.parse(raw);
+  } catch { /* ignore */ }
+
+  if (!saved) {
+    try {
+      const legacyRaw = localStorage.getItem(categoryStorageKey(fid));
+      if (legacyRaw) {
+        saved = normalizeConfig({
+          version: 1,
+          categories: JSON.parse(legacyRaw),
+          classifyRules: bundledConfig.classifyRules,
+          defaults: bundledConfig.defaults,
+        });
+      }
+    } catch { /* ignore */ }
+  }
+
+  if (!saved) saved = cloneConfig(bundledConfig);
+  saved = normalizeConfig(saved);
+
+  if ((saved.version || 0) < bundledConfig.version) {
+    saved = cloneConfig(bundledConfig);
+    setPendingReclassify(fid, true);
+  }
+
+  categoryConfig = saved;
+  categoryTree = saved.categories;
+  configLoaded = true;
+  return saved;
+}
 
 function loadCategories(familyId) {
   const fid = familyId || getSession()?.familyId;
-  if (!fid) {
-    categoryTree = JSON.parse(JSON.stringify(DEFAULT_CATEGORY_TREE));
-    return;
+  if (!configLoaded) {
+    categoryTree = bundledConfig?.categories || {};
+    return categoryTree;
   }
-  try {
-    const raw = localStorage.getItem(categoryStorageKey(fid));
-    if (raw) {
-      categoryTree = JSON.parse(raw);
-      return;
-    }
-  } catch {
-    /* ignore */
+  if (fid) {
+    try {
+      const raw = localStorage.getItem(categoryConfigStorageKey(fid));
+      if (raw) {
+        const cfg = normalizeConfig(JSON.parse(raw));
+        categoryTree = cfg.categories;
+        categoryConfig = cfg;
+        return categoryTree;
+      }
+    } catch { /* ignore */ }
   }
-  categoryTree = JSON.parse(JSON.stringify(DEFAULT_CATEGORY_TREE));
-  saveCategories(fid);
+  categoryTree = bundledConfig?.categories || categoryTree;
+  return categoryTree;
+}
+
+function saveCategoryConfig(familyId, config) {
+  const fid = familyId || getSession()?.familyId;
+  if (!fid) return;
+  const normalized = normalizeConfig(config);
+  localStorage.setItem(categoryConfigStorageKey(fid), JSON.stringify(normalized));
+  localStorage.setItem(categoryStorageKey(fid), JSON.stringify(normalized.categories));
+  categoryConfig = normalized;
+  categoryTree = normalized.categories;
 }
 
 function saveCategories(familyId) {
   const fid = familyId || getSession()?.familyId;
   if (!fid) return;
-  localStorage.setItem(categoryStorageKey(fid), JSON.stringify(categoryTree));
+  const config = categoryConfig || normalizeConfig({ categories: categoryTree });
+  config.categories = categoryTree;
+  saveCategoryConfig(fid, config);
 }
 
 function getParentCategory(subCategory) {
@@ -61,9 +130,7 @@ function getParentCategory(subCategory) {
 
 function getAllSubCategories() {
   const subs = [];
-  for (const children of Object.values(categoryTree)) {
-    subs.push(...children);
-  }
+  for (const children of Object.values(categoryTree)) subs.push(...children);
   return [...new Set(subs)];
 }
 
@@ -71,31 +138,71 @@ function getAllParentCategories() {
   return Object.keys(categoryTree);
 }
 
-function autoClassify(text) {
-  if (!text) return { category: "购物", parentCategory: "日常消费" };
-
-  const lower = text.toLowerCase();
-  for (const rule of AUTO_CLASSIFY_RULES) {
-    if (rule.keywords.some((kw) => lower.includes(kw.toLowerCase()) || text.includes(kw))) {
-      const parent = getParentCategory(rule.category);
-      return {
-        category: rule.category,
-        parentCategory: parent || "日常消费",
-      };
+function matchRuleCategory(rules, text, tree) {
+  if (!text || !rules?.length) return null;
+  const lower = String(text).toLowerCase();
+  for (const rule of rules) {
+    for (const kw of rule.keywords || []) {
+      if (lower.includes(String(kw).toLowerCase()) || String(text).includes(kw)) {
+        const parent = getParentCategory(rule.category);
+        if (parent) return { category: rule.category, parentCategory: parent };
+      }
     }
   }
+  return null;
+}
 
-  return { category: "购物", parentCategory: "日常消费" };
+function resolveDefaults(tree, config) {
+  const defaults = config?.defaults || bundledConfig?.defaults || { category: "其他生活消费", parentCategory: "日常生活支出" };
+  const category = defaults.category || "其他生活消费";
+  const parentCategory = defaults.parentCategory || getParentCategory(tree, category) || "日常生活支出";
+  return { category, parentCategory };
+}
+
+function autoClassify(input) {
+  const tree = categoryTree;
+  const cfg = categoryConfig || bundledConfig;
+  let itemText = "";
+  let merchantText = "";
+  if (typeof input === "string") itemText = input;
+  else if (input && typeof input === "object") {
+    itemText = [input.item, input.text, input.note].filter(Boolean).join(" ");
+    merchantText = input.merchant || "";
+  }
+  const itemRules = cfg?.classifyRules?.itemRules || [];
+  const merchantRules = cfg?.classifyRules?.merchantRules || [];
+  return matchRuleCategory(itemRules, itemText, tree)
+    || matchRuleCategory(merchantRules, merchantText, tree)
+    || resolveDefaults(tree, cfg);
+}
+
+function setPendingReclassify(familyId, pending) {
+  const fid = familyId || getSession()?.familyId;
+  if (!fid) return;
+  localStorage.setItem(pendingReclassifyKey(fid), pending ? "1" : "");
+}
+
+function isPendingReclassify(familyId) {
+  const fid = familyId || getSession()?.familyId;
+  return fid ? localStorage.getItem(pendingReclassifyKey(fid)) === "1" : false;
+}
+
+function clearPendingReclassify(familyId) {
+  const fid = familyId || getSession()?.familyId;
+  if (fid) localStorage.removeItem(pendingReclassifyKey(fid));
+}
+
+function notifyCategoryChanged(familyId) {
+  setPendingReclassify(familyId, true);
 }
 
 function addCategory(parent, child) {
   if (!parent || !child) return false;
-  if (!categoryTree[parent]) {
-    categoryTree[parent] = [];
-  }
+  if (!categoryTree[parent]) categoryTree[parent] = [];
   if (!categoryTree[parent].includes(child)) {
     categoryTree[parent].push(child);
     saveCategories();
+    notifyCategoryChanged();
     return true;
   }
   return false;
@@ -105,20 +212,57 @@ function addParentCategory(parent) {
   if (!parent || categoryTree[parent]) return false;
   categoryTree[parent] = [];
   saveCategories();
+  notifyCategoryChanged();
   return true;
 }
 
 function removeCategory(parent, child) {
   if (!categoryTree[parent]) return false;
   categoryTree[parent] = categoryTree[parent].filter((c) => c !== child);
-  if (categoryTree[parent].length === 0) {
-    delete categoryTree[parent];
-  }
+  if (categoryTree[parent].length === 0) delete categoryTree[parent];
   saveCategories();
+  notifyCategoryChanged();
   return true;
 }
 
 function resetCategories() {
-  categoryTree = JSON.parse(JSON.stringify(DEFAULT_CATEGORY_TREE));
+  categoryConfig = cloneConfig(bundledConfig);
+  categoryTree = categoryConfig.categories;
   saveCategories();
+  notifyCategoryChanged();
+}
+
+function reclassifyAllRecords(onProgress) {
+  const cfg = categoryConfig || bundledConfig;
+  let updated = 0;
+  for (let i = 0; i < records.length; i++) {
+    const r = records[i];
+    const itemText = [r.item, r.note, r.rawText].filter(Boolean).join(" ");
+    const next = autoClassify({ item: itemText, merchant: r.merchant });
+    if (next.category !== r.category || next.parentCategory !== r.parentCategory) {
+      records[i] = { ...r, category: next.category, parentCategory: next.parentCategory };
+      updated += 1;
+    }
+    if (onProgress && records.length > 0) onProgress((i + 1) / records.length, i + 1, updated);
+  }
+  if (updated > 0) saveRecords();
+  clearPendingReclassify();
+  return { updated, processed: records.length };
+}
+
+function showReclassifyPrompt() {
+  if (!isPendingReclassify()) return false;
+  if (!confirm("消费分类已更新，建议对历史记录重新分类（优先物品/服务，其次商家）。是否现在执行？")) {
+    return false;
+  }
+  const result = reclassifyAllRecords();
+  alert(`已更新 ${result.updated} 条记录的分类`);
+  renderSummary();
+  applyAnalysis();
+  return true;
+}
+
+async function initCategories() {
+  const fid = getSession()?.familyId;
+  await loadCategoryConfig(fid);
 }

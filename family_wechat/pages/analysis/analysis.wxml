@@ -1,0 +1,255 @@
+<user-header title="{{pageTitle}}" />
+<view class="page-main" style="padding-top: {{navTop}}px;">
+  <scroll-view scroll-y class="page-scroll" style="height: {{scrollHeight}}px;" enhanced show-scrollbar="{{false}}">
+    <view class="container">
+
+      <view class="tabs seg-row">
+        <view class="tab-item {{analysisMode === 'expense' ? 'active' : ''}}" data-mode="expense" bindtap="switchAnalysisMode">消费分析</view>
+        <view class="tab-item {{analysisMode === 'income' ? 'active income' : ''}}" data-mode="income" bindtap="switchAnalysisMode">收入分析</view>
+        <view class="tab-item {{analysisMode === 'overview' ? 'active' : ''}}" data-mode="overview" bindtap="switchAnalysisMode">收支总览</view>
+      </view>
+
+      <text class="scope-hint" wx:if="{{scopeHint}}">{{scopeHint}}</text>
+
+      <view class="card analysis-filters">
+        <view class="card-title">筛选</view>
+        <view class="filter-grid">
+          <view class="filter-field" wx:if="{{showScopePicker}}">
+            <text class="filter-label">查看范围</text>
+            <picker mode="selector" range="{{scopeOptions}}" range-key="label" value="{{scopeIndex}}" bindchange="onScopeChange">
+              <view class="excel-trigger">
+                <text class="excel-icon">▾</text>
+                <text class="excel-text">{{scopeOptions[scopeIndex].label}}</text>
+              </view>
+            </picker>
+          </view>
+          <view class="filter-field">
+            <text class="filter-label">起始</text>
+            <picker mode="date" value="{{filterStart}}" bindchange="onStartChange">
+              <view class="excel-trigger {{filterStart ? 'has-filter' : ''}}">
+                <text class="excel-icon">▾</text>
+                <text class="excel-text">{{filterStart || '选择日期'}}</text>
+              </view>
+            </picker>
+          </view>
+          <view class="filter-field">
+            <text class="filter-label">截止</text>
+            <picker mode="date" value="{{filterEnd}}" bindchange="onEndChange">
+              <view class="excel-trigger {{filterEnd ? 'has-filter' : ''}}">
+                <text class="excel-icon">▾</text>
+                <text class="excel-text">{{filterEnd || '选择日期'}}</text>
+              </view>
+            </picker>
+          </view>
+          <view class="filter-field" wx:if="{{analysisMode === 'expense'}}">
+            <text class="filter-label">大类</text>
+            <view class="excel-trigger {{parentFilterSummary !== '全部' ? 'has-filter' : ''}}" bindtap="openParentPanel">
+              <text class="excel-icon">▾</text>
+              <text class="excel-text">{{parentFilterSummary}}</text>
+            </view>
+          </view>
+          <view class="filter-field" wx:if="{{analysisMode === 'expense'}}">
+            <text class="filter-label">子分类</text>
+            <view class="excel-trigger {{categoryFilterSummary !== '全部' ? 'has-filter' : ''}}" bindtap="openCategoryPanel">
+              <text class="excel-icon">▾</text>
+              <text class="excel-text">{{categoryFilterSummary}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 收支总览 -->
+      <block wx:if="{{analysisMode === 'overview'}}">
+        <view wx:if="{{analyzing}}" class="analyzing-hint">{{analysisProgressText || '正在汇总…'}}</view>
+        <view class="card" wx:if="{{overview}}">
+          <view class="overview-balance">
+            <view class="balance-value">¥ {{overview.balance}}</view>
+            <view class="balance-label">结余（收入 − 支出）</view>
+          </view>
+          <view class="overview-row">
+            <view class="overview-stat expense">
+              <text class="stat-label">总支出</text>
+              <text class="stat-num">¥{{overview.totalExpense}}</text>
+            </view>
+            <view class="overview-stat income">
+              <text class="stat-label">总收入</text>
+              <text class="stat-num">¥{{overview.totalIncome}}</text>
+            </view>
+          </view>
+          <view class="chart-header"><text class="card-title inline">支出 TOP</text></view>
+          <view class="bar-item" wx:for="{{overview.expenseTop}}" wx:key="name">
+            <text class="bar-label">{{item.name}}</text>
+            <text class="bar-amount">¥{{item.amount}}</text>
+          </view>
+          <view class="chart-header"><text class="card-title inline">收入 TOP</text></view>
+          <view class="bar-item" wx:for="{{overview.incomeTop}}" wx:key="name">
+            <text class="bar-label">{{item.name}}</text>
+            <text class="bar-amount income-amount">¥{{item.amount}}</text>
+          </view>
+        </view>
+      </block>
+
+      <!-- 消费/收入分析 -->
+      <block wx:else>
+      <view wx:if="{{analyzing && !detailAnalyzing}}" class="analyzing-hint">{{analysisProgressText || '正在分析…'}}</view>
+
+      <view class="stats-grid">
+        <view class="stat-item"><text class="stat-label">{{statTotalLabel}}</text><text class="stat-value">¥{{stats.total}}</text></view>
+        <view class="stat-item"><text class="stat-label">笔数</text><text class="stat-value">{{stats.count}}</text></view>
+        <view class="stat-item"><text class="stat-label">单笔均值</text><text class="stat-value">¥{{stats.avg}}</text></view>
+        <view class="stat-item"><text class="stat-label">日均</text><text class="stat-value">¥{{stats.dailyAvg}}</text></view>
+      </view>
+
+      <view class="card chart-card">
+        <view class="chart-header">
+          <text class="card-title inline">{{chartTitle}}</text>
+          <text class="chart-hint">{{chartHint}}</text>
+        </view>
+        <view wx:if="{{!analyzing && parentBars.length === 0}}" class="empty small">暂无数据</view>
+        <view class="bar-item" wx:for="{{parentBars}}" wx:key="name">
+          <text class="bar-label">{{item.name}}</text>
+          <view class="bar-track"><view class="bar-fill" style="width:{{item.barPct}}%;background:{{item.color}}"></view></view>
+          <text class="bar-amount">{{item.pct}}%</text>
+        </view>
+      </view>
+
+      <view class="detail-action" wx:if="{{!detailMode}}">
+        <button
+          class="btn-primary btn-block detail-btn"
+          bindtap="runDetailedAnalysis"
+          disabled="{{analyzing || stats.count === 0}}"
+        >
+          详细分析
+        </button>
+        <text class="detail-hint">包含{{analysisMode === 'income' ? '收入分类' : '子分类'}}占比、时间趋势与汇总表</text>
+      </view>
+
+      <block wx:if="{{detailMode}}">
+        <view wx:if="{{detailAnalyzing}}" class="analyzing-hint">{{analysisProgressText || '正在详细分析…'}}</view>
+
+        <view class="card chart-card">
+          <view class="chart-header">
+            <text class="card-title inline">子分类占比</text>
+            <text class="chart-hint">明细分布</text>
+          </view>
+          <view wx:if="{{!detailAnalyzing && categoryBars.length === 0}}" class="empty small">暂无数据</view>
+          <view class="bar-item" wx:for="{{categoryBars}}" wx:key="name">
+            <text class="bar-label">{{item.name}}</text>
+            <view class="bar-track"><view class="bar-fill" style="width:{{item.barPct}}%;background:{{item.color}}"></view></view>
+            <text class="bar-amount">{{item.pct}}%</text>
+          </view>
+        </view>
+
+        <view class="card chart-card chart-wide">
+          <view class="chart-header">
+            <text class="card-title inline">时间趋势</text>
+            <picker mode="selector" range="{{dimensionOptions}}" value="{{dimensionIndex}}" bindchange="onDimensionChange">
+              <view class="dimension-chip">{{dimensionOptions[dimensionIndex]}}</view>
+            </picker>
+          </view>
+          <view wx:if="{{!detailAnalyzing && !hasTimeSeries}}" class="empty small">暂无数据</view>
+          <text wx:if="{{hasTimeSeries && timeChartHint}}" class="chart-hint time-chart-hint">{{timeChartHint}}</text>
+          <view wx:if="{{hasTimeSeries && !useTimeLineChart}}" class="time-bar-list">
+            <view class="bar-item time-bar-item" wx:for="{{timeBars}}" wx:key="name">
+              <text class="bar-label time-bar-label">{{item.name}}</text>
+              <view class="bar-track"><view class="bar-fill" style="width:{{item.barPct}}%;background:{{item.color}}"></view></view>
+              <text class="bar-amount time-bar-amount">{{item.amount}}</text>
+            </view>
+          </view>
+          <view class="spline-wrap" wx:if="{{hasTimeSeries && useTimeLineChart}}">
+            <canvas type="2d" id="time-spline-canvas" class="time-spline-canvas"></canvas>
+          </view>
+        </view>
+
+        <view class="card analysis-table">
+          <view class="chart-header">
+            <text class="card-title inline">分类汇总</text>
+            <text class="chart-hint">按金额排序</text>
+          </view>
+          <view class="table-head table-head-wide">
+            <text class="col-name">大类</text>
+            <text class="col-name">子分类</text>
+            <text class="col-num">笔数</text>
+            <text class="col-num">金额</text>
+            <text class="col-num">占比</text>
+          </view>
+          <view wx:if="{{!detailAnalyzing && tableRows.length === 0}}" class="empty small">暂无数据</view>
+          <view class="table-row table-row-wide" wx:for="{{tableRows}}" wx:key="name">
+            <text class="col-name">{{item.parent}}</text>
+            <text class="col-name">{{item.category}}</text>
+            <text class="col-num">{{item.count}}</text>
+            <text class="col-num">¥{{item.amount}}</text>
+            <text class="col-num">{{item.pct}}%</text>
+          </view>
+        </view>
+      </block>
+      </block>
+    </view>
+  </scroll-view>
+</view>
+
+<!-- 大类筛选面板 -->
+<view wx:if="{{parentPanelOpen}}" class="filter-mask" catchtap="onParentMaskTap">
+  <view class="excel-panel" catchtap="stopPanelTap">
+    <view class="excel-panel-title">选择大类</view>
+    <input class="excel-search" placeholder="搜索大类…" value="{{parentFilterSearch}}" bindinput="onParentSearch" />
+    <view class="excel-toolbar">
+      <text class="excel-link" catchtap="selectAllParents">全选</text>
+      <text class="excel-sep">|</text>
+      <text class="excel-link" catchtap="clearParents">清空</text>
+    </view>
+    <scroll-view scroll-y class="excel-list">
+      <view
+        class="excel-item {{item.hidden ? 'is-hidden' : ''}}"
+        wx:for="{{parentFilterList}}"
+        wx:key="name"
+        data-name="{{item.name}}"
+        catchtap="toggleParentItem"
+      >
+        <text class="excel-item-text">{{item.name}}</text>
+        <checkbox checked="{{item.checked}}" color="#07c160" catchtap="toggleParentItem" data-name="{{item.name}}" />
+      </view>
+    </scroll-view>
+    <view class="excel-footer excel-footer-actions" catchtap="stopPanelTap">
+      <button class="btn-secondary btn-sm" catchtap="cancelParentFilter">取消</button>
+      <button class="btn-primary btn-sm" catchtap="commitParentFilter">确定</button>
+    </view>
+  </view>
+</view>
+
+<!-- 子分类筛选面板 -->
+<view wx:if="{{categoryPanelOpen}}" class="filter-mask" catchtap="onCategoryMaskTap">
+  <view class="excel-panel" catchtap="stopPanelTap">
+    <view class="excel-panel-title">选择子分类</view>
+    <text class="excel-scope-hint">{{categoryScopeHint}}</text>
+    <input class="excel-search" placeholder="搜索子分类…" value="{{categoryFilterSearch}}" bindinput="onCategorySearch" />
+    <view class="excel-toolbar">
+      <text class="excel-link" catchtap="selectAllCategories">全选</text>
+      <text class="excel-sep">|</text>
+      <text class="excel-link" catchtap="clearCategories">清空</text>
+    </view>
+    <scroll-view scroll-y class="excel-list">
+      <view wx:if="{{categoryFilterGroups.length === 0}}" class="excel-empty">请先在「大类」中选择至少一个大类</view>
+      <block wx:for="{{categoryFilterGroups}}" wx:key="parent" wx:for-item="group">
+        <view wx:if="{{!group.hidden}}">
+          <view wx:if="{{!group.flat && group.parent}}" class="excel-group-title">{{group.parent}}</view>
+          <view
+            class="excel-item {{child.hidden ? 'is-hidden' : ''}}"
+            wx:for="{{group.children}}"
+            wx:for-item="child"
+            wx:key="name"
+            data-name="{{child.name}}"
+            catchtap="toggleCategoryItem"
+          >
+            <text class="excel-item-text">{{child.name}}</text>
+            <checkbox checked="{{child.checked}}" color="#07c160" catchtap="toggleCategoryItem" data-name="{{child.name}}" />
+          </view>
+        </view>
+      </block>
+    </scroll-view>
+    <view class="excel-footer excel-footer-actions" catchtap="stopPanelTap">
+      <button class="btn-secondary btn-sm" catchtap="cancelCategoryFilter">取消</button>
+      <button class="btn-primary btn-sm" catchtap="commitCategoryFilter">确定</button>
+    </view>
+  </view>
+</view>

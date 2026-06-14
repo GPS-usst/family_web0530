@@ -1,0 +1,16 @@
+.info-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.info-label {
+  font-size: 26rpx;
+  color: #888;
+}
+
+.picker-val {
+  line-height: 1.6;
+}

@@ -1,0 +1,336 @@
+.preview-page {
+
+  height: 100vh;
+
+  display: flex;
+
+  flex-direction: column;
+
+  background: #f5f5f5;
+
+  box-sizing: border-box;
+
+}
+
+
+
+.preview-top {
+
+  flex-shrink: 0;
+
+  padding: 24rpx 24rpx 0;
+
+  box-sizing: border-box;
+
+}
+
+
+
+.preview-head {
+
+  margin-bottom: 16rpx;
+
+  padding: 24rpx 28rpx;
+
+}
+
+
+
+.preview-actions {
+
+  display: flex;
+
+  gap: 20rpx;
+
+  margin-bottom: 16rpx;
+
+}
+
+
+
+.preview-btn {
+
+  flex: 1;
+
+  margin: 0;
+
+  font-size: 30rpx;
+
+  height: 80rpx;
+
+  line-height: 80rpx;
+
+  padding: 0;
+
+  border-radius: 12rpx;
+
+}
+
+
+
+.preview-btn::after {
+
+  border: none;
+
+}
+
+
+
+.preview-scroll {
+
+  flex: 1;
+
+  height: 0;
+
+  padding: 0 24rpx calc(24rpx + env(safe-area-inset-bottom));
+
+  box-sizing: border-box;
+
+}
+
+
+
+.table-h-scroll {
+
+  width: 100%;
+
+}
+
+
+
+/* 固定列宽 grid，表头与数据行严格对齐 */
+
+.preview-table {
+
+  display: inline-block;
+
+  width: 1204rpx;
+
+  min-width: 1204rpx;
+
+  background: #fff;
+
+  border-radius: 12rpx;
+
+  overflow: hidden;
+
+  font-size: 24rpx;
+
+}
+
+
+
+.preview-table.income-table {
+
+  width: 1024rpx;
+
+  min-width: 1024rpx;
+
+}
+
+
+
+.preview-table .data-table-head,
+
+.preview-table .data-table-row {
+
+  display: grid;
+
+  width: 1204rpx;
+
+  min-width: 1204rpx;
+
+  box-sizing: border-box;
+
+  align-items: center;
+
+  grid-template-columns:
+
+    56rpx 168rpx 200rpx 120rpx 260rpx 120rpx 180rpx 100rpx;
+
+}
+
+
+
+.preview-table.income-table .data-table-head,
+
+.preview-table.income-table .data-table-row {
+
+  width: 1024rpx;
+
+  min-width: 1024rpx;
+
+  grid-template-columns:
+
+    56rpx 168rpx 120rpx 280rpx 120rpx 180rpx 100rpx;
+
+}
+
+
+
+.preview-table .data-table-head {
+
+  background: #f7f7f7;
+
+  border-bottom: 1rpx solid #eee;
+
+}
+
+
+
+.preview-table .data-table-head .col {
+
+  padding: 18rpx 12rpx;
+
+  color: #666;
+
+  font-weight: 600;
+
+  white-space: nowrap;
+
+  box-sizing: border-box;
+
+}
+
+
+
+.preview-table .data-table-row {
+
+  border-bottom: 1rpx solid #f0f0f0;
+
+}
+
+
+
+.preview-table .data-table-row:nth-child(even) {
+
+  background: #fafafa;
+
+}
+
+
+
+.preview-table .data-table-row.duplicate-row {
+
+  background: #fff9e6 !important;
+
+}
+
+
+
+.preview-table .data-table-row.duplicate-row .col-amount {
+
+  color: #c87a00;
+
+}
+
+
+
+.duplicate-banner {
+
+  margin-top: 16rpx;
+
+  padding: 16rpx 20rpx;
+
+  background: #fff9e6;
+
+  border-radius: 8rpx;
+
+  border: 1rpx solid #f5d78e;
+
+}
+
+
+
+.duplicate-banner-text {
+
+  font-size: 24rpx;
+
+  color: #b8820a;
+
+  line-height: 1.5;
+
+}
+
+
+
+.duplicate-tag {
+
+  display: block;
+
+  font-size: 18rpx;
+
+  color: #e6a23c;
+
+  line-height: 1.2;
+
+  margin-top: 4rpx;
+
+}
+
+
+
+.preview-table .col-action {
+
+  text-align: center;
+
+}
+
+
+
+.preview-table .col-action .action-link {
+
+  font-size: 24rpx;
+
+  color: #fa5151;
+
+}
+
+
+
+.preview-table .data-table-row .col {
+
+  padding: 16rpx 12rpx;
+
+  box-sizing: border-box;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+
+  white-space: nowrap;
+
+  line-height: 1.4;
+
+  color: #333;
+
+}
+
+
+
+.preview-table .col-amount {
+
+  color: #fa5151;
+
+  font-weight: 600;
+
+  text-align: right;
+
+}
+
+
+
+.preview-table .data-table-head .col-amount {
+
+  text-align: right;
+
+}
+
+
+
+.preview-table .col-idx {
+
+  text-align: center;
+
+}
+

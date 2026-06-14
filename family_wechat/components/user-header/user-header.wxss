@@ -1,0 +1,155 @@
+.user-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: #07c160;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-row {
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  padding-left: 24rpx;
+  box-sizing: border-box;
+}
+
+.nav-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-left: 24rpx;
+  padding-bottom: 8rpx;
+  box-sizing: border-box;
+}
+
+.user-trigger {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.user-name {
+  font-size: 26rpx;
+  color: rgba(255, 255, 255, 0.95);
+  margin-right: 12rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200rpx;
+}
+
+.avatar {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.menu-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 1001;
+}
+
+.user-menu {
+  position: fixed;
+  right: 24rpx;
+  width: 520rpx;
+  max-width: calc(100vw - 48rpx);
+  background: #fff;
+  border-radius: 16rpx;
+  box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.12);
+  z-index: 1002;
+  overflow: hidden;
+}
+
+.menu-info {
+  display: flex;
+  padding: 28rpx;
+  align-items: center;
+}
+
+.menu-avatar {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  background: #07c160;
+  color: #fff;
+  font-size: 36rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 20rpx;
+}
+
+.menu-info-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-username {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #111;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-meta {
+  display: block;
+  font-size: 24rpx;
+  color: #888;
+  margin-top: 8rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-divider {
+  height: 1rpx;
+  background: #f0f0f0;
+}
+
+.menu-item {
+  padding: 28rpx 32rpx;
+  font-size: 30rpx;
+  color: #333;
+}
+
+.menu-item.danger {
+  color: #fa5151;
+}
+
+.menu-item:active {
+  background: #f5f5f5;
+}

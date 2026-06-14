@@ -1,0 +1,161 @@
+<user-header title="记录" />
+<view class="page-main records-main" style="padding-top: {{navTop}}px;">
+  <view class="container records-page">
+
+    <view class="tabs seg-row">
+      <view class="tab-item {{recordType === 'expense' ? 'active' : ''}}" data-type="expense" bindtap="switchRecordType">消费记录</view>
+      <view class="tab-item {{recordType === 'income' ? 'active income' : ''}}" data-type="income" bindtap="switchRecordType">收入记录</view>
+    </view>
+
+    <view class="search-bar">
+      <input
+        class="search-input"
+        placeholder="{{recordType === 'income' ? '搜索说明、分类、备注…' : '搜索物品、商家、分类、备注…'}}"
+        value="{{search}}"
+        bindinput="onSearch"
+        confirm-type="search"
+      />
+    </view>
+
+    <view class="batch-toolbar">
+      <text class="batch-btn" bindtap="toggleBatchMode">{{batchMode ? '退出批量' : '批量操作'}}</text>
+      <text wx:if="{{listHint}}" class="list-hint">{{listHint}}</text>
+      <block wx:if="{{batchMode}}">
+        <text class="batch-btn" bindtap="selectAll">全选</text>
+        <text class="batch-btn" bindtap="clearSelection">取消</text>
+        <text class="batch-btn" bindtap="openBatchEdit" wx:if="{{recordType === 'expense'}}">编辑({{selectedCount}})</text>
+        <text class="batch-btn danger" bindtap="batchDelete">删除({{selectedCount}})</text>
+      </block>
+    </view>
+
+    <view wx:if="{{loading}}" class="loading-hint">加载中…</view>
+    <view wx:if="{{totalCount === 0 && !loading}}" class="empty">暂无{{recordType === 'income' ? '收入' : '消费'}}记录</view>
+
+    <scroll-view
+      wx:else
+      scroll-y
+      class="records-scroll"
+      style="height: {{listScrollHeight}}px;"
+      enhanced
+      show-scrollbar="{{false}}"
+      bindscroll="onListScroll"
+      scroll-top="{{scrollTop}}"
+    >
+      <view style="height: {{topSpacer}}px;"></view>
+      <scroll-view scroll-x enhanced show-scrollbar="{{true}}" class="table-h-scroll" enable-flex="{{true}}">
+        <!-- 消费表格 -->
+        <view wx:if="{{recordType === 'expense'}}" class="data-table records-table {{batchMode ? 'is-batch' : ''}}">
+          <view class="data-table-head">
+            <view wx:if="{{batchMode}}" class="col col-check"></view>
+            <view class="col col-date">日期</view>
+            <view class="col col-merchant">商家</view>
+            <view class="col col-item">物品/服务</view>
+            <view class="col col-amount">金额</view>
+            <view class="col col-pay">付款</view>
+            <view class="col col-parent">大类</view>
+            <view class="col col-cat">子分类</view>
+            <view wx:if="{{!batchMode}}" class="col col-ops">操作</view>
+          </view>
+          <view
+            class="data-table-row {{batchMode && item.checked ? 'selected' : ''}}"
+            wx:for="{{list}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="onRecordTap"
+          >
+            <view wx:if="{{batchMode}}" class="col col-check">
+              <checkbox checked="{{item.checked}}" disabled="{{!item.canEdit && !item.canDelete}}" color="#07c160" />
+            </view>
+            <view class="col col-date">{{item.date}}</view>
+            <view class="col col-merchant">{{item.merchantShort}}</view>
+            <view class="col col-item">{{item.itemShort}}</view>
+            <view class="col col-amount">{{item.amountDisplay}}</view>
+            <view class="col col-pay">{{item.paymentMethod}}</view>
+            <view class="col col-parent">{{item.parentCategory}}</view>
+            <view class="col col-cat">{{item.category}}</view>
+            <view wx:if="{{!batchMode}}" class="col col-ops">
+              <text class="action-link" data-id="{{item.id}}" catchtap="viewDetail">详情</text>
+              <text wx:if="{{item.canEdit}}" class="action-link" data-id="{{item.id}}" catchtap="editRecord">编辑</text>
+              <text wx:if="{{item.canDelete}}" class="action-link danger" data-id="{{item.id}}" catchtap="deleteRecord">删除</text>
+            </view>
+          </view>
+        </view>
+        <!-- 收入表格 -->
+        <view wx:else class="data-table records-table income-table {{batchMode ? 'is-batch' : ''}}">
+          <view class="data-table-head">
+            <view wx:if="{{batchMode}}" class="col col-check"></view>
+            <view class="col col-date">日期</view>
+            <view class="col col-item">说明/来源</view>
+            <view class="col col-amount">金额</view>
+            <view class="col col-cat">收入分类</view>
+            <view class="col col-pay">收款方式</view>
+            <view class="col col-user">录入人</view>
+            <view wx:if="{{!batchMode}}" class="col col-ops">操作</view>
+          </view>
+          <view
+            class="data-table-row {{batchMode && item.checked ? 'selected' : ''}}"
+            wx:for="{{list}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="onRecordTap"
+          >
+            <view wx:if="{{batchMode}}" class="col col-check">
+              <checkbox checked="{{item.checked}}" disabled="{{!item.canEdit && !item.canDelete}}" color="#10AEFF" />
+            </view>
+            <view class="col col-date">{{item.date}}</view>
+            <view class="col col-item">{{item.descShort}}</view>
+            <view class="col col-amount income-amount">{{item.amountDisplay}}</view>
+            <view class="col col-cat">{{item.incomeCategory}}</view>
+            <view class="col col-pay">{{item.receiveMethod}}</view>
+            <view class="col col-user">{{item.createdByName}}</view>
+            <view wx:if="{{!batchMode}}" class="col col-ops">
+              <text class="action-link" data-id="{{item.id}}" catchtap="viewDetail">详情</text>
+              <text wx:if="{{item.canDelete}}" class="action-link danger" data-id="{{item.id}}" catchtap="deleteRecord">删除</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+      <view style="height: {{bottomSpacer}}px;"></view>
+    </scroll-view>
+  </view>
+</view>
+
+<!-- 详情弹层（消费/收入共用） -->
+<view class="detail-mask" wx:if="{{detailRecord}}" catchtap="closeDetail">
+  <view class="detail-panel" catchtap="stopDetailTap">
+    <view class="detail-title">记录详情</view>
+    <view class="detail-row"><text class="detail-label">日期</text><text>{{detailRecord.date}}</text></view>
+    <view class="detail-row"><text class="detail-label">金额</text><text>{{detailRecord.amountDisplay}}</text></view>
+    <block wx:if="{{recordType === 'expense'}}">
+      <view class="detail-row"><text class="detail-label">物品</text><text>{{detailRecord.item}}</text></view>
+      <view class="detail-row"><text class="detail-label">商家</text><text>{{detailRecord.merchant}}</text></view>
+      <view class="detail-row"><text class="detail-label">分类</text><text>{{detailRecord.parentCategory}} / {{detailRecord.category}}</text></view>
+      <view class="detail-row"><text class="detail-label">付款</text><text>{{detailRecord.paymentMethod}}</text></view>
+    </block>
+    <block wx:else>
+      <view class="detail-row"><text class="detail-label">说明</text><text>{{detailRecord.description}}</text></view>
+      <view class="detail-row"><text class="detail-label">收入分类</text><text>{{detailRecord.incomeCategory}}</text></view>
+      <view class="detail-row"><text class="detail-label">收款方式</text><text>{{detailRecord.receiveMethod}}</text></view>
+      <view class="detail-row"><text class="detail-label">录入人</text><text>{{detailRecord.createdByName}}</text></view>
+    </block>
+    <view class="detail-row"><text class="detail-label">录入时间</text><text>{{detailRecord.createdAtDisplay}}</text></view>
+    <button class="btn-secondary btn-block" bindtap="closeDetail">关闭</button>
+  </view>
+</view>
+
+<!-- 批量编辑（仅消费） -->
+<view class="detail-mask" wx:if="{{showBatchEdit}}" catchtap="closeBatchEdit">
+  <view class="detail-panel" catchtap="stopBatchTap">
+    <view class="detail-title">批量编辑</view>
+    <label class="batch-check"><checkbox checked="{{applyCategory}}" bindtap="toggleApplyCategory" color="#07c160"/> 修改子分类</label>
+    <picker wx:if="{{applyCategory}}" mode="selector" range="{{batchCategories}}" value="{{batchCategoryIndex}}" bindchange="onBatchCategoryChange">
+      <view class="excel-trigger">{{batchCategories[batchCategoryIndex]}}</view>
+    </picker>
+    <label class="batch-check"><checkbox checked="{{applyPayment}}" bindtap="toggleApplyPayment" color="#07c160"/> 修改付款方式</label>
+    <picker wx:if="{{applyPayment}}" mode="selector" range="{{paymentMethods}}" value="{{batchPaymentIndex}}" bindchange="onBatchPaymentChange">
+      <view class="excel-trigger">{{paymentMethods[batchPaymentIndex]}}</view>
+    </picker>
+    <button class="btn-primary btn-block" bindtap="applyBatchEdit">应用</button>
+    <button class="btn-secondary btn-block" bindtap="closeBatchEdit">取消</button>
+  </view>
+</view>

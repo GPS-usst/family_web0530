@@ -1,0 +1,55 @@
+<view class="container" wx:if="{{record}}">
+
+  <view class="card">
+
+    <view class="info-row"><text class="info-label">录入人</text><text class="field-value">{{createdByName}}</text></view>
+
+    <view class="info-row"><text class="info-label">录入时间</text><text class="field-value">{{createdAtDisplay}}</text></view>
+
+  </view>
+
+
+
+  <view class="card">
+
+    <text class="form-label">日期</text>
+
+    <textarea class="field-textarea" auto-height maxlength="-1" value="{{record.date}}" data-field="date" bindinput="onInput" />
+
+    <text class="form-label">金额（人民币）</text>
+
+    <textarea class="field-textarea" auto-height maxlength="-1" value="{{record.amount}}" data-field="amount" bindinput="onInput" />
+
+    <text class="form-label">商家</text>
+    <textarea class="field-textarea" auto-height maxlength="-1" value="{{record.merchant}}" data-field="merchant" bindinput="onInput" />
+    <text class="form-label">购买物品</text>
+
+    <textarea class="field-textarea" auto-height maxlength="-1" value="{{record.item}}" data-field="item" bindinput="onInput" />
+
+    <text class="form-label">付款方式</text>
+
+    <picker mode="selector" range="{{paymentMethods}}" bindchange="onPaymentChange">
+
+      <view class="form-input picker-val">{{record.paymentMethod}}</view>
+
+    </picker>
+
+    <text class="form-label">分类</text>
+
+    <picker mode="selector" range="{{categories}}" bindchange="onCategoryChange">
+
+      <view class="form-input picker-val">{{record.category}} · {{record.parentCategory}}</view>
+
+    </picker>
+
+    <text class="form-label">备注</text>
+
+    <textarea class="form-textarea" auto-height maxlength="-1" value="{{record.note}}" data-field="note" bindinput="onInput" />
+
+    <button class="btn-primary btn-block" bindtap="save">保存</button>
+
+  </view>
+
+</view>
+
+

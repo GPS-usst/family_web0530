@@ -57,30 +57,88 @@
 
 项目包含 `sample-data.csv`（2026年3–5月，约100条）。在「消费分析」页点击 **导入3个月测试数据** 即可加载。
 
-也可在「表格录入」中上传该 CSV 文件。
+也可在「批量导入」中上传该 CSV 文件。
 
-## 快速开始
+生成 1 年测试数据：
+
+```bash
+node scripts/generate-1year-sample.js
+```
+
+## 如何打开
+
+本工程是纯前端静态网页，**推荐使用本地 HTTP 服务打开**（语音识别、批量导入、OCR、测试数据导入等依赖 HTTP 环境）。
+
+### 方式一：npm 启动（推荐）
+
+1. 安装 [Node.js](https://nodejs.org/)（含 npm）
+2. 在项目根目录打开终端，执行：
 
 ```bash
 npm install
 npm run start
 ```
 
-浏览器打开本地地址（需 HTTP 服务，以便加载测试 CSV 和 OCR 资源）。
+3. 终端会显示本地地址，一般为 **http://localhost:3000**
+4. 用 Chrome 或 Edge 打开该地址即可使用
 
-也可直接打开 `index.html`（部分功能如 fetch 导入 CSV 在 `file://` 下可能受限）。
+Windows PowerShell 示例：
+
+```powershell
+cd "d:\_GPS\AI code\test"
+npm install
+npm run start
+```
+
+### 方式二：直接打开 HTML 文件
+
+双击项目根目录下的 **`index.html`**，或在浏览器地址栏输入该文件的本地路径。
+
+> 注意：以 `file://` 方式打开时，部分功能可能不可用或异常，例如：
+> - 导入内置测试 CSV
+> - 批量导入部分文件
+> - 图片 OCR 资源加载  
+> 若遇到上述问题，请改用方式一。
+
+### 方式三：其他本地 HTTP 服务
+
+若已安装 Python，可在项目根目录执行：
+
+```bash
+# Python 3
+python -m http.server 8080
+```
+
+然后在浏览器访问 **http://localhost:8080**。
+
+也可在 VS Code / Cursor 中安装 **Live Server** 扩展，对 `index.html` 选择「Open with Live Server」。
+
+### 首次使用
+
+1. 打开页面后，先 **注册账户** 并 **创建家庭**（或凭家庭编号申请加入）
+2. 登录后即可在「录入」「记录」「分析」等页面使用各项功能
 
 ## 文件结构
 
 ```
-index.html          # 主页面
-styles.css          # 样式
-sample-data.csv     # 3个月测试数据
+index.html              # 主页面
+styles.css              # 样式
+sample-data.csv         # 3个月测试数据
+sample-data-1year.csv   # 1年测试数据
+scripts/
+  generate-1year-sample.js
 js/
-  categories.js     # 分层分类与自动归类
-  parser.js         # 文本/表格/语音解析
-  ocr.js            # 图片 OCR
-  app.js            # 主应用逻辑
+  app.js                # 主应用逻辑
+  auth.js               # 注册登录
+  family.js             # 家庭与成员
+  permissions.js        # 权限控制
+  recycle.js            # 回收站
+  ui-auth.js            # 登录界面
+  categories.js         # 分层分类与自动归类
+  parser.js             # 文本/语音解析
+  currency.js           # 外币与汇率
+  ocr.js                # 图片 OCR
+  batch-import.js       # 批量导入
 ```
 
 ## 表格导入格式
